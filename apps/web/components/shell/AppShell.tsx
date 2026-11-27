@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import { HealthProvider } from "@/lib/health";
+import { ProfileProvider } from "@/lib/profile";
 import { RideProvider } from "@/lib/ride/RideProvider";
 import { RideEngineProvider } from "@/lib/ride/engine";
 import { StatusBanner } from "./StatusBanner";
@@ -18,6 +19,7 @@ export function AppShell({ children, stage }: { children: ReactNode; stage?: Rea
   return (
     <MotionConfig reducedMotion="user">
       <HealthProvider>
+      <ProfileProvider>
         <RideProvider>
           <RideEngineProvider>
           <div className="md:grain flex min-h-dvh items-stretch justify-center md:items-center md:gap-14 md:px-8 md:py-8">
@@ -35,6 +37,7 @@ export function AppShell({ children, stage }: { children: ReactNode; stage?: Rea
           </div>
           </RideEngineProvider>
         </RideProvider>
+      </ProfileProvider>
       </HealthProvider>
     </MotionConfig>
   );

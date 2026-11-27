@@ -45,8 +45,21 @@ function postJson<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   });
 }
 
+/** A /health body we can trust: anything else (another server on the port, an old API) is "bad_response". */
+function isHealth(value: unknown): value is HealthResponse {
+  if (typeof value !== "object" || value === null) return false;
+  const providers = (value as { providers?: unknown }).providers;
+  return typeof providers === "object" && providers !== null && typeof (providers as { sarvam?: unknown }).sarvam === "string";
+}
+
+async function health(): Promise<ApiResult<HealthResponse>> {
+  const res = await request<unknown>("/health", undefined, 4000);
+  if (!res.ok) return res;
+  return isHealth(res.data) ? { ok: true, data: res.data } : { ok: false, reason: "bad_response" };
+}
+
 export const api = {
-  health: () => request<HealthResponse>("/health", undefined, 4000),
+  health,
   demoRide: () => request<DemoScript>("/demo/ride"),
   enroll: (form: FormData) => request<EnrollResponse>("/setup/enroll", { method: "POST", body: form }, 30000),
   phrases: (form: FormData) => request<PhrasesResponse>("/setup/phrases", { method: "POST", body: form }, 30000),

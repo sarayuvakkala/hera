@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CirclePlay, Flag, Users, WifiOff } from "lucide-react";
+import { CirclePlay, Flag, ScanLine, UserRoundCog, Users, WifiOff } from "lucide-react";
+import { useVoiceAiReady } from "@/lib/health";
+import { EXAMPLE_WAKE, contactNames, useProfile } from "@/lib/profile";
+import { useWakeListener } from "@/lib/ride/useWakeListener";
+import { StartRideSheet } from "@/components/start/StartRideSheet";
 import { useRide, useRideDispatch } from "@/lib/ride/RideProvider";
 import { useEngine } from "@/lib/ride/engine";
 import { formatPlate } from "@/lib/format";
@@ -14,6 +19,8 @@ import { FareCard } from "./FareCard";
 import { RouteAlertCard } from "./RouteAlertCard";
 import { MapStrip } from "./MapStrip";
 import { DemoDrawer } from "./DemoDrawer";
+import { HoldToTalk } from "./HoldToTalk";
+import { PhraseChips } from "./PhraseChips";
 
 /**
  * The Ride screen. It reads `useRide()` only, never the Alert log, so an SOS can't change it.
@@ -29,7 +36,17 @@ export function RideScreen() {
 }
 
 function IdleHome() {
-  const { demo } = useEngine();
+  const { demo, unlockAudio } = useEngine();
+  const { profile, loaded } = useProfile();
+  const voiceReady = useVoiceAiReady();
+  const [sheet, setSheet] = useState(false);
+  const wake = useWakeListener({
+    wakeText: profile?.wakeText ?? EXAMPLE_WAKE,
+    voiceprint: profile?.voiceprint ?? null,
+    onMatch: () => setSheet(true),
+  });
+  const wakePhrase = profile?.wakeText ?? EXAMPLE_WAKE;
+  const orbState = wake.state === "listening" ? "listening" : wake.state === "checking" ? "translating" : "idle";
 
   return (
     <motion.div
@@ -55,17 +72,62 @@ function IdleHome() {
         Say your wake phrase when you get in the auto. Hera does the rest, hands-free.
       </motion.p>
 
-      <motion.div variants={popItem} className="my-auto py-10">
-        <ListeningOrb state="idle" />
-        <p className="mt-3 text-center text-[0.95rem] text-mute">
-          Wake phrase: <span lang="hi" className="font-bold text-paper">“Chalo Meera”</span>
+      <motion.div variants={popItem} className="my-auto py-8">
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            if (wake.state === "listening" || wake.state === "checking") wake.stop();
+            else void wake.start();
+          }}
+          disabled={!profile || !voiceReady}
+          className="mx-auto block rounded-full disabled:cursor-default"
+          aria-label={wake.state === "off" ? `Listen for “${wakePhrase}”` : "Stop listening"}
+        >
+          <ListeningOrb state={orbState} caption={false} />
+        </button>
+        <p className="mt-4 text-center text-[0.95rem] text-mute" aria-live="polite">
+          {!loaded ? (
+            "\u00a0"
+          ) : !profile ? (
+            "Set up once so Hera knows your voice."
+          ) : !voiceReady ? (
+            "Wake phrase needs the voice AI key. Try the demo."
+          ) : wake.state === "listening" ? (
+            <>
+              Listening for <span lang="hi" className="font-bold text-paper">“{wakePhrase}”</span>
+            </>
+          ) : wake.state === "checking" ? (
+            "Checking…"
+          ) : wake.state === "denied" ? (
+            "Microphone blocked. Allow it in the browser settings."
+          ) : wake.state === "unavailable" ? (
+            "Couldn't listen right now. Tap Start ride instead."
+          ) : (
+            <>
+              Tap the circle, then say <span lang="hi" className="font-bold text-paper">“{wakePhrase}”</span>
+            </>
+          )}
         </p>
       </motion.div>
 
       <motion.div variants={popItem} className="flex flex-col gap-3">
+        {loaded && !profile && (
+          <Link href="/setup" className="press flex items-center justify-center gap-2 rounded-control bg-paper py-4 text-lead font-extrabold text-ink">
+            <UserRoundCog aria-hidden className="size-5" /> Set up (2 min)
+          </Link>
+        )}
+        {profile && (
+          <button type="button" onClick={() => setSheet(true)} className="press flex items-center justify-center gap-2 rounded-control bg-paper py-4 text-lead font-extrabold text-ink">
+            <ScanLine aria-hidden className="size-5" /> Start ride
+          </button>
+        )}
         <motion.button
           type="button"
-          onClick={() => demo.start()}
+          onClick={() => {
+            wake.stop();
+            void demo.start();
+          }}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.94 }}
           transition={springPop}
@@ -74,8 +136,10 @@ function IdleHome() {
           <CirclePlay aria-hidden className="size-6" strokeWidth={2.2} />
           Demo ride
         </motion.button>
-        <p className="text-center text-[0.85rem] text-mute">Plays a scripted ride. No keys or microphone needed.</p>
+        <p className="text-center text-[0.85rem] text-mute">The demo plays a scripted ride. No keys or microphone needed.</p>
       </motion.div>
+
+      <StartRideSheet open={sheet} onClose={() => setSheet(false)} />
     </motion.div>
   );
 }
@@ -86,6 +150,8 @@ function ActiveRide() {
   const engine = useEngine();
   const router = useRouter();
   const lastBubble = useRef<HTMLDivElement>(null);
+  const { profile } = useProfile();
+  const handsFreeOff = ride.mode === "live" && (engine.mic === "hold_only" || engine.mic === "denied");
 
   // Keep the newest turn in view as the conversation grows.
   useEffect(() => {
@@ -118,7 +184,7 @@ function ActiveRide() {
             <p className="font-display text-[1.45rem] leading-none font-extrabold tracking-wide tabular-nums">{formatPlate(ride.plate ?? "")}</p>
             <p className="mt-1.5 flex items-center gap-1.5 text-[0.9rem] text-paper-2">
               <Users aria-hidden className="size-4 text-leaf" strokeWidth={2} />
-              Trip shared with Mom, Priya
+              Trip shared with {ride.mode === "demo" && !profile ? "Mom, Priya" : contactNames(profile?.contacts ?? [])}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -169,17 +235,27 @@ function ActiveRide() {
             </motion.div>
           )}
         </AnimatePresence>
-      <div className="flex items-center gap-3 border-t border-line/60 bg-ink/90 px-5 py-3 backdrop-blur">
-        <ListeningOrb state={ride.listen} size="sm" caption={false} />
-        <p className="flex-1 text-[0.95rem] font-bold text-paper-2">{ride.listen === "idle" ? "Paused" : ride.listen[0]?.toUpperCase() + ride.listen.slice(1)}</p>
+        <PhraseChips items={ride.chips} />
+        {handsFreeOff && (
+          <p role="status" className="mx-3 mb-2 rounded-control bg-ink-3 px-4 py-2.5 text-[0.9rem] text-paper-2 ring-1 ring-line">
+            {engine.mic === "denied" ? "Microphone is blocked. Allow it, then hold to talk." : "Hands-free listening isn't available here. Hold to talk instead."}
+          </p>
+        )}
+      <div className="flex items-center gap-3 border-t border-line/60 bg-ink/90 px-4 py-3 backdrop-blur">
+        <div aria-live="polite" className="shrink-0">
+          <ListeningOrb state={ride.listen} size="sm" caption={false} />
+          <span className="sr-only">{ride.listen}</span>
+        </div>
+        <HoldToTalk disabled={ride.mode !== "live"} label={ride.mode === "live" ? "Hold to talk" : "Hold to talk (live)"} />
         <motion.button
           type="button"
           onClick={endRide}
-          whileTap={{ scale: 0.92 }}
+          whileTap={{ scale: 0.9 }}
           transition={springPop}
-          className="flex items-center gap-2 rounded-control bg-ink-3 px-4 py-3 font-bold ring-1 ring-line"
+          aria-label="End ride"
+          className="flex items-center gap-2 rounded-control bg-ink-3 px-3.5 py-3.5 font-bold ring-1 ring-line"
         >
-          <Flag aria-hidden className="size-5" /> End ride
+          <Flag aria-hidden className="size-5" /> End
         </motion.button>
       </div>
       </div>

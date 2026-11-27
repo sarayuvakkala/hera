@@ -1,0 +1,162 @@
+"use client";
+
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Check, CirclePlay, Loader2, Pencil, ScanLine } from "lucide-react";
+import { api } from "@/lib/api";
+import { useEngine } from "@/lib/ride/engine";
+import { useProfile } from "@/lib/profile";
+import { MOCK_ROUTE } from "@/lib/ride/route-sim";
+import { formatPlate, normalisePlate } from "@/lib/format";
+import { exitFast, springPop, springSoft } from "@/lib/motion";
+import { Sheet } from "@/components/ui/Sheet";
+import { PlateScanner, plateFromText } from "./PlateScanner";
+
+type Phase = "plate" | "confirm" | "starting" | "unavailable";
+
+/**
+ * Wake phrase matched (or "Start ride" tapped) → scan the auto's QR card or type the plate →
+ * Hera reads it back → POST /ride/start → the live ride begins.
+ */
+export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const engine = useEngine();
+  const { profile } = useProfile();
+  const [phase, setPhase] = useState<Phase>("plate");
+  const [scan, setScan] = useState(true);
+  const [typed, setTyped] = useState("");
+  const [plate, setPlate] = useState<string | null>(null);
+
+  const close = () => {
+    onClose();
+    // Reset after the exit animation.
+    window.setTimeout(() => {
+      setPhase("plate");
+      setScan(true);
+      setTyped("");
+      setPlate(null);
+    }, 300);
+  };
+
+  const accept = (p: string) => {
+    setPlate(p);
+    setScan(false);
+    setPhase("confirm");
+  };
+
+  const start = async () => {
+    if (!plate || !profile) return;
+    setPhase("starting");
+    const res = await api.rideStart({
+      language: profile.language,
+      contacts: profile.contacts,
+      wake_text: profile.wakeText,
+      safe_text: profile.safeText,
+      voiceprint: profile.voiceprint,
+      voice_id: profile.voiceId,
+      plate,
+      origin: MOCK_ROUTE[0] ?? { lat: 12.9756, lng: 77.6066 },
+      driver_language: "kn-IN",
+      neutral_voice: profile.neutralVoice,
+    });
+    if (!res.ok) {
+      setPhase("unavailable");
+      return;
+    }
+    close();
+    await engine.startLive({ rideId: res.data.ride_id, wsUrl: res.data.ws_url, plate, announcement: res.data.announcement });
+  };
+
+  const typedPlate = plateFromText(typed) ?? (normalisePlate(typed).length >= 6 ? normalisePlate(typed) : null);
+
+  return (
+    <Sheet open={open} onClose={close} title="Start ride">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={phase}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0, transition: springSoft }}
+          exit={{ opacity: 0, y: -10, transition: exitFast }}
+          className="mt-4"
+        >
+          {phase === "plate" && (
+            <div className="grid gap-4">
+              {scan ? (
+                <PlateScanner onPlate={accept} />
+              ) : (
+                <button type="button" onClick={() => setScan(true)} className="press flex items-center justify-center gap-2 rounded-control bg-ink-3 py-3 font-bold ring-1 ring-line">
+                  <ScanLine aria-hidden className="size-5" /> Scan the QR card
+                </button>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (typedPlate) accept(typedPlate);
+                }}
+              >
+                <label className="block">
+                  <span className="text-[0.9rem] font-bold text-mute">Or type / dictate the number plate</span>
+                  <input
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                    onFocus={() => setScan(false)}
+                    placeholder="KA 05 AB 1234"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 font-display text-[1.4rem] font-bold tracking-wide uppercase ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-auto focus:outline-none"
+                  />
+                </label>
+                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-control bg-auto py-3.5 font-extrabold text-auto-ink disabled:bg-ink-3 disabled:text-faint">
+                  Use this number
+                </button>
+              </form>
+            </div>
+          )}
+
+          {phase === "confirm" && plate && (
+            <div className="text-center">
+              <p className="text-mute">Hera reads it back:</p>
+              <motion.p initial={{ scale: 0.7 }} animate={{ scale: 1 }} transition={springPop} className="mt-2 font-display text-[2.4rem] font-extrabold tracking-wide">
+                {formatPlate(plate)}
+              </motion.p>
+              <p lang="hi" className="mt-1 text-lead">
+                सही है?
+              </p>
+              {!profile && <p className="mt-4 text-[0.95rem] text-signal">Finish Setup first so Hera knows your voice and your family.</p>}
+              <div className="mt-6 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setPhase("plate")} className="press flex items-center justify-center gap-2 rounded-control bg-ink-3 py-3.5 font-bold ring-1 ring-line">
+                  <Pencil aria-hidden className="size-4" /> Change
+                </button>
+                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-control bg-auto py-3.5 font-extrabold text-auto-ink disabled:opacity-40">
+                  <Check aria-hidden className="size-5" /> Haan, start
+                </button>
+              </div>
+            </div>
+          )}
+
+          {phase === "starting" && (
+            <p className="flex items-center justify-center gap-2 py-10 font-bold text-paper-2" role="status">
+              <Loader2 aria-hidden className="size-5 animate-spin" /> Sharing your trip…
+            </p>
+          )}
+
+          {phase === "unavailable" && (
+            <div>
+              <p className="text-lead font-bold">The live ride isn&apos;t available yet</p>
+              <p className="mt-1 text-paper-2">It needs the Hera server running with voice AI keys. The demo ride shows the whole flow without them.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  void engine.demo.start();
+                }}
+                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-control bg-auto py-3.5 font-extrabold text-auto-ink"
+              >
+                <CirclePlay aria-hidden className="size-5" /> Play the demo ride
+              </button>
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </Sheet>
+  );
+}

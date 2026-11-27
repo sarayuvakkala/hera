@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, toWebSocketUrl } from "../api";
-import { isServerEvent, type Announcement, type DemoScript, type ServerEvent, type SimulateKind } from "../contract";
+import { isServerEvent, type Announcement, type Chip, type DemoScript, type ServerEvent, type SimulateKind } from "../contract";
 import { AudioQueue } from "../audio/player";
 import { createVadListener, micSupported, startRecording, type Turn, type VadListener } from "../audio/mic";
 import { BUNDLED_DEMO } from "./demo-script";
@@ -25,6 +25,10 @@ interface Engine {
   /** Demo only: the driver quotes more than the meter. */
   demoQuote: (amount: number) => void;
   backOnRoute: () => void;
+  /** Demo only: Hera mishears twice, so the server would offer Kannada phrase chips. */
+  demoChips: () => void;
+  /** Play a fallback phrase to the driver in Kannada. */
+  playChip: (chip: Chip) => void;
   hold: { start: () => Promise<boolean>; stop: () => Promise<void>; active: boolean };
   mic: MicState;
   sim: RouteSim;
@@ -238,6 +242,23 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     [handle, ride.fare?.meter],
   );
 
+  const demoChips = useCallback(
+    () =>
+      handle({
+        type: "chips",
+        items: [{ label: "Stop here" }, { label: "Left" }, { label: "Right" }, { label: "How much?" }],
+      }),
+    [handle],
+  );
+
+  const playChip = useCallback(
+    (chip: Chip) => {
+      unlockAudio();
+      getPlayer().enqueue({ audioB64: chip.kannada_audio_b64 ?? null, codec: chip.codec ?? "mp3", chime: true });
+    },
+    [getPlayer, unlockAudio],
+  );
+
   // --- Hold to talk --------------------------------------------------------
   const holdStart = useCallback(async () => {
     unlockAudio();
@@ -284,11 +305,13 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       simulate,
       demoQuote,
       backOnRoute,
+      demoChips,
+      playChip,
       hold: { start: holdStart, stop: holdStop, active: holding },
       mic,
       sim,
     }),
-    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, endRide, simulate, demoQuote, backOnRoute, holdStart, holdStop, holding, mic, sim],
+    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, endRide, simulate, demoQuote, backOnRoute, demoChips, playChip, holdStart, holdStop, holding, mic, sim],
   );
 
   return <EngineContext.Provider value={value}>{children}</EngineContext.Provider>;
