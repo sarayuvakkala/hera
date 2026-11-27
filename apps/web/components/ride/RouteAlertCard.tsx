@@ -28,10 +28,10 @@ export function RouteAlertCard({
       layout
       aria-live="assertive"
       aria-label={heading}
-      initial={{ opacity: 0, y: -20, scale: 0.94 }}
+      initial={{ opacity: 0, y: 60, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={springSoft}
-      className="rounded-surface bg-signal-soft p-5 ring-1 ring-signal/60"
+      className="rounded-surface bg-signal-soft p-5 shadow-[0_-20px_50px_-10px_rgba(0,0,0,0.7)] ring-1 ring-signal/60"
     >
       <div className="flex items-center gap-3">
         <motion.span

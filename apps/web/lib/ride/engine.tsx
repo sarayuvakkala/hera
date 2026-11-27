@@ -1,0 +1,301 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, toWebSocketUrl } from "../api";
+import { isServerEvent, type Announcement, type DemoScript, type ServerEvent, type SimulateKind } from "../contract";
+import { AudioQueue } from "../audio/player";
+import { createVadListener, micSupported, startRecording, type Turn, type VadListener } from "../audio/mic";
+import { BUNDLED_DEMO } from "./demo-script";
+import { RouteSim } from "./route-sim";
+import { RideSocket } from "./socket";
+import { useRide, useRideDispatch } from "./RideProvider";
+
+export const DEMO_PLATE = "KA05AB1234";
+
+export type MicState = "off" | "starting" | "on" | "hold_only" | "denied";
+export type DemoSource = "api" | "bundled";
+
+interface Engine {
+  /** Unlock audio from a tap (iOS). Safe to call often. */
+  unlockAudio: () => void;
+  demo: { playing: boolean; source: DemoSource | null; start: () => Promise<void> };
+  startLive: (args: { rideId: string; wsUrl: string; plate: string; announcement: Announcement | null }) => Promise<void>;
+  endRide: () => void;
+  simulate: (kind: SimulateKind) => void;
+  /** Demo only: the driver quotes more than the meter. */
+  demoQuote: (amount: number) => void;
+  backOnRoute: () => void;
+  hold: { start: () => Promise<boolean>; stop: () => Promise<void>; active: boolean };
+  mic: MicState;
+  sim: RouteSim;
+}
+
+const EngineContext = createContext<Engine | null>(null);
+
+/**
+ * Owns everything with side effects during a ride: the WebSocket, the microphone and VAD,
+ * the playback queue, the simulated GPS and the demo player. Server events (live or scripted)
+ * all pass through `handle()`, which updates state and then plays sound where allowed.
+ *
+ * `sos_state` gets NO side effect here: no sound, no vibration, nothing. It only reaches the
+ * Alert log through the reducer.
+ */
+export function RideEngineProvider({ children }: { children: ReactNode }) {
+  const dispatch = useRideDispatch();
+  const ride = useRide();
+  const player = useRef<AudioQueue | null>(null);
+  const socket = useRef<RideSocket | null>(null);
+  const vad = useRef<VadListener | null>(null);
+  const recording = useRef<Awaited<ReturnType<typeof startRecording>> | null>(null);
+  const demoTimers = useRef<number[]>([]);
+  const seq = useRef(0);
+  const modeRef = useRef(ride.mode);
+  const [sim] = useState(() => new RouteSim());
+  const [mic, setMic] = useState<MicState>("off");
+  const [holding, setHolding] = useState(false);
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [demoSource, setDemoSource] = useState<DemoSource | null>(null);
+  const demoHasAudio = useRef(false);
+
+  useEffect(() => {
+    modeRef.current = ride.mode;
+  }, [ride.mode]);
+
+  const getPlayer = useCallback(() => {
+    if (!player.current) {
+      player.current = new AudioQueue();
+      player.current.onChange((playing) => {
+        const mode = modeRef.current;
+        if (mode !== "live" && mode !== "demo") return;
+        dispatch({ type: "listen", value: playing ? "speaking" : "listening" });
+      });
+    }
+    return player.current;
+  }, [dispatch]);
+
+  const unlockAudio = useCallback(() => getPlayer().unlock(), [getPlayer]);
+
+  /** One entry point for every server event, live or scripted. */
+  const handle = useCallback(
+    (event: ServerEvent) => {
+      dispatch({ type: "server", event });
+      switch (event.type) {
+        case "play_audio":
+          getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec, chime: true });
+          break;
+        case "transcript":
+          // In the demo there is no audio: chime so the rhythm of a real ride is still there.
+          // Scripted play_audio events (with real clips) take over once Sarayu commits demo audio.
+          if (modeRef.current === "demo" && event.translation && !demoHasAudio.current) getPlayer().enqueue({ chime: true });
+          break;
+        case "ask_user":
+          // Neutral Hera voice, no chime (it isn't a translation).
+          if (event.audio_b64) getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec ?? "mp3", chime: false });
+          break;
+        case "route_alert":
+          if (event.state === "asking") navigator.vibrate?.([120, 80, 120]);
+          break;
+        case "sos_state":
+          // Deliberately nothing. See the comment on RideEngineProvider.
+          break;
+        default:
+          break;
+      }
+    },
+    [dispatch, getPlayer],
+  );
+
+  // --- Turns ---------------------------------------------------------------
+  const sendTurn = useCallback(
+    (turn: Turn, source: "vad" | "hold") => {
+      seq.current += 1;
+      dispatch({ type: "listen", value: "translating" });
+      socket.current?.send({ type: "utterance", seq: seq.current, ts: Date.now() / 1000, source, audio_b64: turn.wavBase64 });
+    },
+    [dispatch],
+  );
+
+  const startMic = useCallback(async () => {
+    if (!micSupported()) {
+      setMic("hold_only");
+      return;
+    }
+    setMic("starting");
+    try {
+      const listener = await createVadListener({
+        onSpeechStart: () => dispatch({ type: "listen", value: "listening" }),
+        onTurn: (turn) => sendTurn(turn, "vad"),
+      });
+      vad.current = listener;
+      await listener.start();
+      setMic("on");
+    } catch (err) {
+      const denied = err instanceof DOMException && err.name === "NotAllowedError";
+      setMic(denied ? "denied" : "hold_only");
+    }
+  }, [dispatch, sendTurn]);
+
+  const stopMic = useCallback(() => {
+    void vad.current?.destroy();
+    vad.current = null;
+    recording.current?.cancel();
+    recording.current = null;
+    setHolding(false);
+    setMic("off");
+  }, []);
+
+  // --- Demo ----------------------------------------------------------------
+  const clearDemo = useCallback(() => {
+    demoTimers.current.forEach((id) => window.clearTimeout(id));
+    demoTimers.current = [];
+    setDemoPlaying(false);
+  }, []);
+
+  const playScript = useCallback(
+    (script: DemoScript, source: DemoSource) => {
+      clearDemo();
+      setDemoSource(source);
+      setDemoPlaying(true);
+      demoHasAudio.current = script.events.some((e) => e.event.type === "play_audio");
+      for (const { at, event } of script.events) {
+        if (!isServerEvent(event)) continue;
+        demoTimers.current.push(window.setTimeout(() => handle(event), Math.max(0, at * 1000)));
+      }
+      demoTimers.current.push(window.setTimeout(() => setDemoPlaying(false), (script.duration_s + 0.5) * 1000));
+    },
+    [clearDemo, handle],
+  );
+
+  const startDemo = useCallback(async () => {
+    unlockAudio();
+    dispatch({ type: "ride/start", mode: "demo", plate: DEMO_PLATE, rideId: null });
+    modeRef.current = "demo";
+    sim.start();
+    const res = await api.demoRide();
+    if (modeRef.current !== "demo") return; // ended while loading
+    const usable = res.ok && Array.isArray(res.data.events) && res.data.events.length > 0;
+    playScript(usable ? res.data : BUNDLED_DEMO, usable ? "api" : "bundled");
+  }, [dispatch, playScript, sim, unlockAudio]);
+
+  // --- Live ----------------------------------------------------------------
+  const startLive = useCallback<Engine["startLive"]>(
+    async ({ rideId, wsUrl, plate, announcement }) => {
+      unlockAudio();
+      dispatch({ type: "ride/start", mode: "live", plate, rideId });
+      modeRef.current = "live";
+      const ws = new RideSocket(toWebSocketUrl(wsUrl), {
+        onEvent: handle,
+        onState: (value) => dispatch({ type: "connection", value }),
+      });
+      socket.current = ws;
+      ws.connect();
+      if (announcement) getPlayer().enqueue({ audioB64: announcement.audio_b64, codec: announcement.codec, chime: false });
+      sim.start((s) => ws.send({ type: "location", lat: s.position.lat, lng: s.position.lng, ts: Date.now() / 1000 }), 2000);
+      await startMic();
+    },
+    [dispatch, getPlayer, handle, sim, startMic, unlockAudio],
+  );
+
+  const endRide = useCallback(() => {
+    clearDemo();
+    sim.stop();
+    stopMic();
+    socket.current?.close();
+    socket.current = null;
+    player.current?.clear();
+    const rideId = ride.rideId;
+    dispatch({ type: "ride/end" });
+    modeRef.current = "ended";
+    if (rideId) void api.rideEnd(rideId);
+  }, [clearDemo, dispatch, ride.rideId, sim, stopMic]);
+
+  // --- Route simulation ----------------------------------------------------
+  const simulate = useCallback(
+    (kind: SimulateKind) => {
+      sim.setMode(kind);
+      if (modeRef.current === "live") {
+        socket.current?.send({ type: "simulate", kind });
+        return;
+      }
+      // Demo: play the server's side of the exchange locally.
+      handle({ type: "route_alert", kind, state: "asking" });
+      handle({
+        type: "ask_user",
+        id: `q_${Date.now()}`,
+        prompt_text: kind === "detour" ? "रास्ता बदल गया है। सब ठीक है?" : "गाड़ी काफ़ी देर से रुकी है। सब ठीक है?",
+      });
+    },
+    [handle, sim],
+  );
+
+  const backOnRoute = useCallback(() => sim.setMode("driving"), [sim]);
+
+  const demoQuote = useCallback(
+    (amount: number) => {
+      const meter = ride.fare?.meter ?? 126;
+      handle({ type: "fare", state: "disputed", meter, quoted: amount });
+    },
+    [handle, ride.fare?.meter],
+  );
+
+  // --- Hold to talk --------------------------------------------------------
+  const holdStart = useCallback(async () => {
+    unlockAudio();
+    if (!micSupported()) return false;
+    try {
+      await vad.current?.pause();
+      recording.current = await startRecording();
+      setHolding(true);
+      dispatch({ type: "listen", value: "listening" });
+      return true;
+    } catch {
+      setMic("denied");
+      return false;
+    }
+  }, [dispatch, unlockAudio]);
+
+  const holdStop = useCallback(async () => {
+    const rec = recording.current;
+    recording.current = null;
+    setHolding(false);
+    if (!rec) return;
+    const turn = await rec.stop();
+    if (turn) sendTurn(turn, "hold");
+    else dispatch({ type: "listen", value: "listening" });
+    await vad.current?.start();
+  }, [dispatch, sendTurn]);
+
+  useEffect(
+    () => () => {
+      clearDemo();
+      sim.stop();
+      socket.current?.close();
+      void vad.current?.destroy();
+    },
+    [clearDemo, sim],
+  );
+
+  const value = useMemo<Engine>(
+    () => ({
+      unlockAudio,
+      demo: { playing: demoPlaying, source: demoSource, start: startDemo },
+      startLive,
+      endRide,
+      simulate,
+      demoQuote,
+      backOnRoute,
+      hold: { start: holdStart, stop: holdStop, active: holding },
+      mic,
+      sim,
+    }),
+    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, endRide, simulate, demoQuote, backOnRoute, holdStart, holdStop, holding, mic, sim],
+  );
+
+  return <EngineContext.Provider value={value}>{children}</EngineContext.Provider>;
+}
+
+export function useEngine(): Engine {
+  const value = useContext(EngineContext);
+  if (!value) throw new Error("useEngine must be used inside <RideEngineProvider>");
+  return value;
+}

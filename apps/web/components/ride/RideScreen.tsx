@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CirclePlay, Flag, Radio, Users } from "lucide-react";
+import { CirclePlay, Flag, Users, WifiOff } from "lucide-react";
 import { useRide, useRideDispatch } from "@/lib/ride/RideProvider";
-import { useDemo } from "@/lib/ride/DemoProvider";
+import { useEngine } from "@/lib/ride/engine";
 import { formatPlate } from "@/lib/format";
 import { exitFast, popItem, springPop, springSoft, stagger } from "@/lib/motion";
 import { ListeningOrb } from "./ListeningOrb";
@@ -12,6 +13,7 @@ import { TranscriptBubble } from "./TranscriptBubble";
 import { FareCard } from "./FareCard";
 import { RouteAlertCard } from "./RouteAlertCard";
 import { MapStrip } from "./MapStrip";
+import { DemoDrawer } from "./DemoDrawer";
 
 /**
  * The Ride screen. It reads `useRide()` only, never the Alert log, so an SOS can't change it.
@@ -27,7 +29,7 @@ export function RideScreen() {
 }
 
 function IdleHome() {
-  const demo = useDemo();
+  const { demo } = useEngine();
 
   return (
     <motion.div
@@ -81,13 +83,26 @@ function IdleHome() {
 function ActiveRide() {
   const ride = useRide();
   const dispatch = useRideDispatch();
-  const demo = useDemo();
+  const engine = useEngine();
   const router = useRouter();
+  const lastBubble = useRef<HTMLDivElement>(null);
+
+  // Keep the newest turn in view as the conversation grows.
+  useEffect(() => {
+    if (ride.transcripts.length === 0) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    lastBubble.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "end" });
+  }, [ride.transcripts.length]);
 
   const endRide = () => {
-    demo.stop();
-    dispatch({ type: "ride/end" });
+    engine.endRide();
     router.push("/summary");
+  };
+
+  const answerRoute = (ok: boolean) => {
+    const kind = ride.routeAlert?.kind ?? "detour";
+    dispatch({ type: "server", event: { type: "route_alert", kind, state: ok ? "ok" : "escalating" } });
+    if (ok) engine.backOnRoute();
   };
 
   return (
@@ -106,33 +121,23 @@ function ActiveRide() {
               Trip shared with Mom, Priya
             </p>
           </div>
-          {ride.mode === "demo" && (
-            <span className="flex items-center gap-1.5 rounded-chip bg-ink-3 px-2.5 py-1 text-[0.8rem] font-bold text-mute ring-1 ring-line">
-              <Radio aria-hidden className="size-3.5" /> Demo
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {ride.mode === "live" && ride.connection !== "open" && (
+              <span className="flex items-center gap-1.5 rounded-chip bg-signal-soft px-2.5 py-1.5 text-[0.8rem] font-bold text-signal" role="status">
+                <WifiOff aria-hidden className="size-3.5" /> Reconnecting
+              </span>
+            )}
+            {ride.mode === "demo" && engine.demo.playing && (
+              <span className="relative flex size-2.5" role="img" aria-label="Demo playing">
+                <span className="absolute inset-0 animate-ripple rounded-full bg-auto" />
+                <span className="relative size-2.5 rounded-full bg-auto" />
+              </span>
+            )}
+            <DemoDrawer />
+          </div>
         </header>
 
         <MapStrip />
-
-        <AnimatePresence initial={false}>
-          {(ride.routeAlert || ride.ask) && (
-            <motion.div key="route" exit={{ opacity: 0, scale: 0.95, transition: exitFast }}>
-              <RouteAlertCard
-                alert={ride.routeAlert}
-                ask={ride.ask}
-                onAnswer={
-                  ride.mode === "demo"
-                    ? (ok) =>
-                        ok
-                          ? dispatch({ type: "server", event: { type: "route_alert", kind: ride.routeAlert?.kind ?? "detour", state: "ok" } })
-                          : dispatch({ type: "server", event: { type: "route_alert", kind: ride.routeAlert?.kind ?? "detour", state: "escalating" } })
-                    : undefined
-                }
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {ride.fare && <FareCard fare={ride.fare} onChoose={(choice) => (choice === "end_ride" ? endRide() : dispatch({ type: "fare/choose", choice }))} />}
       </div>
@@ -147,9 +152,24 @@ function ActiveRide() {
             ))}
           </ul>
         )}
+        <div ref={lastBubble} aria-hidden className="scroll-mb-28" />
       </section>
 
-      <div className="sticky bottom-0 flex items-center gap-3 border-t border-line/60 bg-ink/90 px-5 py-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10">
+        {/* The check-in is pinned above the dock so it can't scroll out of sight. */}
+        <AnimatePresence initial={false}>
+          {(ride.routeAlert || ride.ask) && (
+            <motion.div key="route" className="px-3 pb-2" exit={{ opacity: 0, y: 40, transition: exitFast }}>
+              <RouteAlertCard
+                alert={ride.routeAlert}
+                ask={ride.ask}
+                // Live answers go by voice (the contract has no button event); the demo takes taps.
+                onAnswer={ride.mode === "demo" ? answerRoute : undefined}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      <div className="flex items-center gap-3 border-t border-line/60 bg-ink/90 px-5 py-3 backdrop-blur">
         <ListeningOrb state={ride.listen} size="sm" caption={false} />
         <p className="flex-1 text-[0.95rem] font-bold text-paper-2">{ride.listen === "idle" ? "Paused" : ride.listen[0]?.toUpperCase() + ride.listen.slice(1)}</p>
         <motion.button
@@ -161,6 +181,7 @@ function ActiveRide() {
         >
           <Flag aria-hidden className="size-5" /> End ride
         </motion.button>
+      </div>
       </div>
     </motion.div>
   );
