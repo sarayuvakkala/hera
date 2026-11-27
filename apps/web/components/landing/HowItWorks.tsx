@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView } from "motion/react";
 import { AudioLines, BellRing, Lock, MapPin, Mic } from "lucide-react";
 import { exitFast, springPop, springSoft } from "@/lib/motion";
+import { VividBackdrop } from "@/components/brand/VividBackdrop";
 
 const STEPS = [
   {
@@ -40,13 +41,13 @@ function Step({ index, active, onActive }: { index: number; active: boolean; onA
 
   return (
     <li ref={ref} className="flex min-h-[46vh] items-center lg:min-h-[62vh]">
-      <motion.div animate={{ opacity: active ? 1 : 0.35, x: active ? 0 : -8 }} transition={springSoft}>
-        <p className="font-display text-[1rem] font-bold text-rose">Step {index + 1}</p>
+      <motion.div animate={{ opacity: active ? 1 : 0.45, x: active ? 0 : -8 }} transition={springSoft}>
+        <p className="inline-block rounded-full bg-peach px-3 py-1 font-display text-[0.95rem] font-bold text-crimson">Step {index + 1}</p>
         <h3 className="mt-2 font-display text-[clamp(1.8rem,3.4vw,2.8rem)] leading-[1.05] font-extrabold text-cream">{step.title}</h3>
-        <p lang="hi" className="mt-4 text-[1.35rem] font-semibold text-petal-2">
+        <p lang="hi" className="mt-4 text-[1.35rem] font-semibold text-peach">
           {step.quote}
         </p>
-        <p className="mt-3 max-w-[46ch] text-[1.1rem] leading-relaxed text-cream/75">{step.body}</p>
+        <p className="mt-3 max-w-[46ch] text-[1.1rem] leading-relaxed text-peach/90">{step.body}</p>
       </motion.div>
     </li>
   );
@@ -55,7 +56,7 @@ function Step({ index, active, onActive }: { index: number; active: boolean; onA
 /** A small, simplified phone that shows what the screen looks like at each step. */
 function MiniPhone({ step }: { step: number }) {
   return (
-    <div className="relative mx-auto w-[300px] rounded-[40px] border-[9px] border-[#1a0811] bg-wine-2 p-5 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.8)]">
+    <div className="relative mx-auto w-[300px] rounded-[40px] border-[9px] border-[#14040a] bg-wine-2 p-5 shadow-[0_50px_100px_-30px_rgba(0,0,0,0.85),0_0_80px_-20px_rgba(255,100,100,0.6)]">
       <div className="mx-auto mb-5 h-1.5 w-16 rounded-full bg-wine-3" aria-hidden />
       <div className="relative h-[380px]">
         <AnimatePresence mode="wait">
@@ -69,49 +70,49 @@ function MiniPhone({ step }: { step: number }) {
             {step === 0 && (
               <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
                 <div className="relative grid size-32 place-items-center">
-                  <span className="absolute inset-0 animate-ripple rounded-full border-2 border-rose/70" aria-hidden />
-                  <span className="absolute inset-0 animate-ripple rounded-full border-2 border-rose/70 [animation-delay:0.8s]" aria-hidden />
-                  <span className="grid size-24 place-items-center rounded-full bg-rose text-wine shadow-[0_0_50px_-6px_var(--color-rose)]">
+                  <span className="absolute inset-0 animate-ripple rounded-full border-2 border-coral/70" aria-hidden />
+                  <span className="absolute inset-0 animate-ripple rounded-full border-2 border-coral/70 [animation-delay:0.8s]" aria-hidden />
+                  <span className="grid size-24 place-items-center rounded-full bg-coral text-wine shadow-[0_0_50px_-6px_var(--color-coral)]">
                     <Mic aria-hidden className="size-10" />
                   </span>
                 </div>
                 <p className="font-display text-xl font-bold text-cream">Listening</p>
-                <p className="rounded-full bg-wine-3 px-4 py-2 text-[0.95rem] text-petal-2">KA 05 AB 1234 · trip shared</p>
+                <p className="rounded-full bg-wine-3 px-4 py-2 text-[0.95rem] text-peach">KA 05 AB 1234 · trip shared</p>
               </div>
             )}
             {step === 1 && (
               <div className="flex flex-1 flex-col justify-center gap-3">
-                <div className="rounded-[24px] bg-[#1d3a2f] p-5 ring-1 ring-[#2fbf8a]/50">
-                  <p className="text-[0.8rem] font-bold tracking-wide text-[#bfe9d6] uppercase">Fare locked</p>
+                <div className="rounded-[24px] bg-[#0f2f2b] p-5 ring-1 ring-teal/60">
+                  <p className="text-[0.8rem] font-bold tracking-wide text-[#bdeee8] uppercase">Fare locked</p>
                   <div className="mt-1 flex items-center justify-between">
                     <p className="font-display text-[3rem] leading-none font-extrabold text-cream">₹126</p>
                     <motion.span
                       initial={{ scale: 2, rotate: -30, opacity: 0 }}
                       animate={{ scale: 1, rotate: -8, opacity: 1 }}
                       transition={{ ...springPop, delay: 0.25 }}
-                      className="grid size-14 place-items-center rounded-full bg-[#2fbf8a] text-wine"
+                      className="grid size-14 place-items-center rounded-full bg-teal text-wine"
                     >
                       <Lock aria-hidden className="size-6" />
                     </motion.span>
                   </div>
                 </div>
-                <p lang="kn" className="rounded-[20px] bg-wine-3 p-4 text-[1rem] text-petal-2">
+                <p lang="kn" className="rounded-[20px] bg-wine-3 p-4 text-[1rem] text-peach">
                   ಮೀಟರ್ ದರ ₹126
                 </p>
               </div>
             )}
             {step >= 2 && (
               <div className="flex flex-1 flex-col justify-end gap-3">
-                <div className="self-end rounded-[20px] rounded-br-[6px] bg-rose/20 p-3.5 ring-1 ring-rose/40">
+                <div className="self-end rounded-[20px] rounded-br-[6px] bg-coral/25 p-3.5 ring-1 ring-coral/50">
                   <p lang="hi" className="font-semibold text-cream">मेन रोड से चलिए</p>
-                  <p lang="kn" className="mt-1 text-[0.9rem] text-petal-2">ಮೇನ್ ರೋಡ್‌ನಲ್ಲಿ ಹೋಗಿ</p>
+                  <p lang="kn" className="mt-1 text-[0.9rem] text-peach">ಮೇನ್ ರೋಡ್‌ನಲ್ಲಿ ಹೋಗಿ</p>
                   <p className="mt-1.5 flex items-center gap-1 text-[0.72rem] font-bold text-cream/60">
                     <AudioLines aria-hidden className="size-3" /> Translated · AI voice
                   </p>
                 </div>
                 <div className="self-start rounded-[20px] rounded-bl-[6px] bg-wine-3 p-3.5 ring-1 ring-wine-3">
                   <p lang="kn" className="font-semibold text-cream">ಸರಿ, ಹೋಗ್ತೀನಿ</p>
-                  <p lang="hi" className="mt-1 text-[0.9rem] text-petal-2">ठीक है, चलता हूँ</p>
+                  <p lang="hi" className="mt-1 text-[0.9rem] text-peach">ठीक है, चलता हूँ</p>
                 </div>
               </div>
             )}
@@ -131,16 +132,16 @@ function MiniPhone({ step }: { step: number }) {
           >
             <p className="text-[0.7rem] font-bold tracking-wide uppercase opacity-60">Mom&apos;s phone</p>
             <p className="mt-1 flex items-center gap-1.5 font-bold">
-              <BellRing aria-hidden className="size-4 text-rose-deep" /> Hera alert
+              <BellRing aria-hidden className="size-4 text-crimson" /> Hera alert
             </p>
             <p className="mt-1 text-[0.9rem] leading-snug">She may need help. Auto KA 05 AB 1234, near Indiranagar.</p>
-            <p className="mt-2 flex items-center gap-1 text-[0.8rem] font-bold text-[#17865c]">
+            <p className="mt-2 flex items-center gap-1 text-[0.8rem] font-bold text-[#1e8c80]">
               <MapPin aria-hidden className="size-3.5" /> Live location
             </p>
           </motion.div>
         )}
       </AnimatePresence>
-      {step === 3 && <p className="absolute -bottom-9 inset-x-0 text-center text-[0.9rem] text-petal-2">Her screen: unchanged.</p>}
+      {step === 3 && <p className="absolute -bottom-9 inset-x-0 text-center text-[0.9rem] text-peach">Her screen: unchanged.</p>}
     </div>
   );
 }
@@ -149,8 +150,14 @@ export function HowItWorks() {
   const [active, setActive] = useState(0);
 
   return (
-    <section id="how" aria-labelledby="how-title" className="overflow-x-clip bg-wine px-5 py-24 sm:px-8 lg:py-32">
-      <div className="mx-auto max-w-6xl">
+    <section id="how" aria-labelledby="how-title" className="relative isolate overflow-x-clip px-5 py-24 sm:px-8 lg:py-32">
+      {/* The colour field stays pinned to the viewport while the steps scroll past. */}
+      <div aria-hidden className="absolute inset-0 -z-10">
+        <div className="sticky top-0 h-screen overflow-hidden">
+          <VividBackdrop />
+        </div>
+      </div>
+      <div className="relative mx-auto max-w-6xl">
         <h2 id="how-title" className="max-w-[18ch] font-display text-[clamp(2.4rem,5vw,4.2rem)] leading-[1] font-extrabold text-cream">
           A whole ride, by voice.
         </h2>

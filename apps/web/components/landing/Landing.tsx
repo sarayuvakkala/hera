@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { springPop, springSoft } from "@/lib/motion";
 import { CountUp, Float, Reveal } from "./bits";
 import { HowItWorks } from "./HowItWorks";
+import { VividBackdrop } from "@/components/brand/VividBackdrop";
 
 const NAV = [
   { href: "#how", label: "How it works" },
@@ -27,7 +28,7 @@ function Header() {
     <header
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-300",
-        solid ? "bg-wine/85 shadow-[0_10px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-md" : "bg-transparent",
+        solid ? "bg-wine/80 shadow-[0_10px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-md" : "bg-transparent",
       )}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
@@ -42,7 +43,7 @@ function Header() {
           ))}
         </nav>
         <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }} transition={springPop}>
-          <Link href="/app" className="flex items-center gap-2 rounded-full bg-rose px-5 py-2.5 font-extrabold text-wine">
+          <Link href="/app" className="flex items-center gap-2 rounded-full bg-peach px-5 py-2.5 font-extrabold text-crimson">
             Try the demo <ArrowRight aria-hidden className="size-4" />
           </Link>
         </motion.div>
@@ -60,16 +61,15 @@ function Hero() {
   const words = ["Ride", "alone.", "Never", "unheard."];
 
   return (
-    <section ref={ref} className="relative overflow-hidden bg-wine px-5 pt-32 pb-20 sm:px-8 lg:pt-40 lg:pb-28">
-      {/* A rose glow behind the photo, the only "light source" on the page. */}
-      <div aria-hidden className="pointer-events-none absolute top-24 right-[-10%] size-[620px] rounded-full bg-rose/25 blur-[120px]" />
+    <section ref={ref} className="relative isolate overflow-hidden px-5 pt-32 pb-20 sm:px-8 lg:pt-40 lg:pb-28">
+      <VividBackdrop className="-z-10" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
-          <h1 className="font-display text-[clamp(3.2rem,8vw,6.6rem)] leading-[0.92] font-extrabold tracking-tight text-cream">
+          <h1 className="font-display text-[clamp(3.2rem,8vw,6.6rem)] leading-[1] font-extrabold tracking-tight text-peach">
             {words.map((w, i) => (
               <motion.span
                 key={w}
-                className={cn("mr-[0.22em] inline-block", i >= 2 && "text-rose")}
+                className={cn("mr-[0.18em] inline-block", i >= 2 && "my-1 rounded-[0.22em] bg-salmon px-[0.14em] text-wine")}
                 initial={{ opacity: 0, y: 60, rotate: 4 }}
                 animate={{ opacity: 1, y: 0, rotate: 0 }}
                 transition={{ ...springPop, delay: 0.08 * i }}
@@ -83,7 +83,7 @@ function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...springSoft, delay: 0.4 }}
-            className="mt-7 max-w-[44ch] text-[1.2rem] leading-relaxed text-cream/80"
+            className="mt-7 max-w-[44ch] text-[1.2rem] leading-relaxed text-peach/90"
           >
             Hera is a voice companion for women taking autos in a city whose language they don&apos;t speak. You speak Hindi, the driver hears Kannada,
             the fare is agreed before you move, and one everyday sentence quietly tells your family you need help.
@@ -95,15 +95,15 @@ function Hero() {
             className="mt-9 flex flex-wrap items-center gap-3"
           >
             <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }} transition={springPop}>
-              <Link href="/app" className="flex items-center gap-2 rounded-full bg-rose px-7 py-4 text-[1.1rem] font-extrabold text-wine shadow-[0_18px_50px_-15px_var(--color-rose)]">
+              <Link href="/app" className="flex items-center gap-2 rounded-full bg-peach px-7 py-4 text-[1.1rem] font-extrabold text-crimson shadow-[0_18px_50px_-15px_rgba(31,7,16,0.8)]">
                 Try the demo ride <ArrowRight aria-hidden className="size-5" />
               </Link>
             </motion.div>
-            <a href="#how" className="press rounded-full px-6 py-4 text-[1.05rem] font-bold text-cream ring-2 ring-petal-2/40 hover:ring-petal-2">
+            <a href="#how" className="press rounded-full px-6 py-4 text-[1.05rem] font-bold text-peach ring-2 ring-peach/50 hover:bg-peach/10 hover:ring-peach">
               See how it works
             </a>
           </motion.div>
-          <p className="mt-6 text-[0.95rem] text-cream/60">
+          <p className="mt-6 text-[0.95rem] text-peach/75">
             <span lang="hi">हिंदी</span> · English · <span lang="kn">ಕನ್ನಡ</span> &nbsp;·&nbsp; Runs in the browser, nothing to install
           </p>
         </div>
@@ -114,10 +114,10 @@ function Hero() {
               initial={{ opacity: 0, scale: 0.92, y: 40 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ ...springSoft, delay: 0.15 }}
-              className="relative aspect-[3/4] overflow-hidden rounded-t-[999px] rounded-b-[40px] ring-1 ring-petal-2/20"
+              className="relative aspect-[3/4] overflow-hidden rounded-t-[999px] rounded-b-[40px] ring-4 ring-peach/30"
             >
               <Image src={PHOTOS.heroRider.src} alt={PHOTOS.heroRider.alt} fill priority placeholder="blur" sizes="(min-width: 1024px) 440px, 90vw" className="object-cover" />
-              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-wine/60 via-transparent to-transparent" />
+              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-crimson/50 via-transparent to-transparent" />
             </motion.div>
           </motion.div>
 
@@ -125,9 +125,9 @@ function Hero() {
             <motion.div initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ ...springPop, delay: 0.7 }} className="absolute top-[14%] -left-4 sm:-left-16">
               <Float distance={8}>
                 <div className="rounded-[22px] rounded-bl-[6px] bg-cream p-4 text-wine shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
-                  <p className="text-[0.75rem] font-bold text-berry uppercase">You</p>
+                  <p className="text-[0.75rem] font-bold text-crimson uppercase">You</p>
                   <p lang="hi" className="text-[1.1rem] font-semibold">इंदिरानगर मेट्रो जाना है</p>
-                  <p lang="kn" className="mt-1 text-[0.95rem] text-berry">ಇಂದಿರಾನಗರ ಮೆಟ್ರೋಗೆ ಹೋಗಬೇಕು</p>
+                  <p lang="kn" className="mt-1 text-[0.95rem] text-crimson">ಇಂದಿರಾನಗರ ಮೆಟ್ರೋಗೆ ಹೋಗಬೇಕು</p>
                   <p className="mt-1.5 flex items-center gap-1 text-[0.72rem] font-bold text-wine/55">
                     <AudioLines aria-hidden className="size-3" /> Translated · AI voice
                   </p>
@@ -136,12 +136,12 @@ function Hero() {
             </motion.div>
             <motion.div initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ ...springPop, delay: 0.95 }} className="absolute top-[52%] -right-3 sm:-right-12">
               <Float distance={10} delay={0.8}>
-                <div className="flex items-center gap-3 rounded-[22px] bg-[#1d3a2f] px-4 py-3 text-cream shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)] ring-1 ring-[#2fbf8a]/50">
-                  <span className="grid size-10 place-items-center rounded-full bg-[#2fbf8a] text-wine">
+                <div className="flex items-center gap-3 rounded-[22px] bg-[#0f2f2b] px-4 py-3 text-cream shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)] ring-1 ring-teal/60">
+                  <span className="grid size-10 place-items-center rounded-full bg-teal text-wine">
                     <Lock aria-hidden className="size-5" />
                   </span>
                   <div>
-                    <p className="text-[0.72rem] font-bold tracking-wide text-[#bfe9d6] uppercase">Fare locked</p>
+                    <p className="text-[0.72rem] font-bold tracking-wide text-[#bdeee8] uppercase">Fare locked</p>
                     <p className="font-display text-[1.6rem] leading-none font-extrabold">₹126</p>
                   </div>
                 </div>
@@ -149,8 +149,8 @@ function Hero() {
             </motion.div>
             <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...springPop, delay: 1.2 }} className="absolute bottom-[6%] left-[8%]">
               <Float distance={6} delay={1.6}>
-                <div className="flex items-center gap-2 rounded-full bg-wine-2/95 px-4 py-2.5 text-[0.95rem] font-bold text-cream ring-1 ring-petal-2/20 backdrop-blur">
-                  <Users aria-hidden className="size-4 text-rose" /> Trip shared with Mom
+                <div className="flex items-center gap-2 rounded-full bg-mustard px-4 py-2.5 text-[0.95rem] font-bold text-wine shadow-[0_20px_40px_-20px_rgba(0,0,0,0.6)]">
+                  <Users aria-hidden className="size-4" /> Trip shared with Mom
                 </div>
               </Float>
             </motion.div>
@@ -175,12 +175,12 @@ const PHRASES: Array<[string, string]> = [
 function Marquee() {
   const row = [...PHRASES, ...PHRASES];
   return (
-    <section aria-label="Phrases Hera translates" className="overflow-hidden bg-rose py-6 text-wine">
+    <section aria-label="Phrases Hera translates" className="overflow-hidden bg-salmon py-6 text-wine">
       <div className="flex w-max animate-marquee gap-10 whitespace-nowrap motion-reduce:animate-none">
         {row.map(([text, lang], i) => (
           <span key={i} lang={lang} className="flex items-center gap-10 font-display text-[clamp(1.4rem,2.6vw,2.2rem)] font-extrabold" aria-hidden={i >= PHRASES.length}>
             {text}
-            <span className="size-2.5 rounded-full bg-wine/40" aria-hidden />
+            <span className="size-3 rotate-45 rounded-[3px] bg-crimson" aria-hidden />
           </span>
         ))}
       </div>
@@ -238,13 +238,13 @@ function Problem() {
           <dl className="mt-12 grid gap-8">
             {FACTS.map((f, i) => (
               <Reveal key={f.source} delay={0.08 * i}>
-                <div className="grid grid-cols-[7.5rem_1fr] items-start gap-5 border-t-2 border-wine/15 pt-6 sm:grid-cols-[9rem_1fr]">
-                  <dt className="font-display text-[clamp(2.6rem,5vw,3.6rem)] leading-none font-extrabold text-rose-deep">
+                <div className="grid grid-cols-[7.5rem_1fr] items-start gap-5 border-t-2 border-crimson/20 pt-6 sm:grid-cols-[9rem_1fr]">
+                  <dt className="font-display text-[clamp(2.6rem,5vw,3.6rem)] leading-none font-extrabold text-crimson">
                     <CountUp to={f.value} prefix={f.prefix} suffix={f.suffix} />
                   </dt>
                   <dd>
                     <p className="text-[1.08rem] leading-snug">{f.text}</p>
-                    <a href={f.href} target="_blank" rel="noreferrer" className="mt-1.5 inline-block text-[0.85rem] font-bold text-berry underline decoration-berry/30 underline-offset-4 hover:decoration-berry">
+                    <a href={f.href} target="_blank" rel="noreferrer" className="mt-1.5 inline-block text-[0.85rem] font-bold text-crimson underline decoration-crimson/30 underline-offset-4 hover:decoration-crimson">
                       {f.source}
                     </a>
                   </dd>
@@ -272,7 +272,7 @@ function Promises() {
       <div className="mx-auto grid max-w-6xl gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20">
         <div>
           <Reveal>
-            <p className="flex items-center gap-2 font-bold text-rose-deep">
+            <p className="flex items-center gap-2 font-bold text-crimson">
               <ShieldCheck aria-hidden className="size-5" /> Built-in promises
             </p>
             <h2 id="promises-title" className="mt-3 font-display text-[clamp(2.2rem,4.4vw,3.8rem)] leading-[1.02] font-extrabold">
@@ -282,8 +282,8 @@ function Promises() {
           <ul className="mt-10 grid gap-3">
             {PROMISES.map(({ icon: Icon, title, body }, i) => (
               <Reveal key={title} delay={0.06 * i} y={24}>
-                <li className="group flex gap-4 rounded-[24px] bg-petal p-5 transition-colors hover:bg-petal-2">
-                  <motion.span whileHover={{ rotate: -10, scale: 1.1 }} transition={springPop} className="grid size-12 shrink-0 place-items-center rounded-full bg-wine text-petal-2">
+                <li className="group flex gap-4 rounded-[24px] bg-peach p-5 transition-colors hover:bg-salmon/40">
+                  <motion.span whileHover={{ rotate: -10, scale: 1.1 }} transition={springPop} className="grid size-12 shrink-0 place-items-center rounded-full bg-crimson text-peach">
                     <Icon aria-hidden className="size-6" strokeWidth={1.9} />
                   </motion.span>
                   <div>
@@ -313,25 +313,25 @@ function Drivers() {
     <section id="drivers" aria-labelledby="drivers-title" className="relative overflow-hidden bg-wine">
       <div className="relative min-h-[620px]">
         <Image src={PHOTOS.autoDriver.src} alt={PHOTOS.autoDriver.alt} fill placeholder="blur" sizes="100vw" className="object-cover" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-wine via-wine/85 to-wine/10" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-crimson via-crimson/85 to-crimson/0" />
         <div className="relative mx-auto flex min-h-[620px] max-w-6xl items-center px-5 py-24 sm:px-8">
           <Reveal className="max-w-[560px]">
-            <h2 id="drivers-title" className="font-display text-[clamp(2.2rem,4.4vw,3.8rem)] leading-[1.02] font-extrabold text-cream">
+            <h2 id="drivers-title" className="font-display text-[clamp(2.2rem,4.4vw,3.8rem)] leading-[1.02] font-extrabold text-peach">
               Fair for drivers, too.
             </h2>
-            <ul className="mt-8 grid gap-4 text-[1.15rem] text-cream/85">
+            <ul className="mt-8 grid gap-4 text-[1.15rem] text-peach/95">
               {[
                 "The fare is agreed out loud, in his language, before the meter runs.",
                 "No guessing what the passenger wants. He hears every sentence in Kannada.",
                 "A clear record of the ride if a complaint isn't true.",
               ].map((t) => (
                 <li key={t} className="flex gap-3">
-                  <span aria-hidden className="mt-2.5 size-2.5 shrink-0 rounded-full bg-rose" />
+                  <span aria-hidden className="mt-2 size-3 shrink-0 rotate-45 rounded-[3px] bg-mustard" />
                   {t}
                 </li>
               ))}
             </ul>
-            <p className="mt-8 text-cream/60">He installs nothing and never touches her phone.</p>
+            <p className="mt-8 text-peach/75">He installs nothing and never touches her phone.</p>
           </Reveal>
         </div>
       </div>
@@ -341,7 +341,7 @@ function Drivers() {
 
 function FinalCta() {
   return (
-    <section aria-labelledby="cta-title" className="bg-rose px-5 py-24 text-wine sm:px-8">
+    <section aria-labelledby="cta-title" className="bg-coral px-5 py-24 text-wine sm:px-8">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
         <Reveal>
           <h2 id="cta-title" className="font-display text-[clamp(2.4rem,5vw,4.4rem)] leading-[0.98] font-extrabold">

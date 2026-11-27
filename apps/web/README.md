@@ -31,9 +31,9 @@ With no backend, or no Sarvam key, the app shows "demo mode" and the **Demo ride
 | `lib/audio/` | 16 kHz WAV encoding, VAD turns, hold-to-talk recorder, chime + playback queue |
 | `lib/profile.tsx` | Her profile, voiceprint and `voice_id`, in IndexedDB only |
 
-Screen sizes: under 768 px the app fills the screen. From 768 px it sits in a phone frame over a blurred photo of Bengaluru at night.
+Screen sizes: under 768 px the app fills the screen. From 768 px it sits in a phone frame in a vivid crimson scene (`components/shell/PhoneStage.tsx`).
 
-Theme: "rose & wine" (`app/globals.css`). `ink`/`paper` tokens swap for the daytime theme. `wine`, `petal` and `cream` are fixed brand colours used by the landing page and logo.
+Theme: "crimson & peach" (`app/globals.css`), built from red/pink Awwwards Sites of the Day: crimson #B00E2F + peach #FEE5CA, salmon #FF9398, coral #FF6464, teal #49C5B6, mustard #ECD06F. `ink`/`paper` tokens swap for the daytime theme; the named brand colours never swap. Phones sit on `VividBackdrop` (drifting colour + grain).
 
 Photos are from Pexels (free licence). They are in `public/images/` and credited in `lib/photos.ts` and the landing page footer.
 

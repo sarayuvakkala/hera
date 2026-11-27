@@ -51,12 +51,17 @@ function IdleHome() {
 
   return (
     <motion.div
-      className="flex min-h-full flex-col px-6 pt-8 pb-8"
+      className="relative isolate flex min-h-full flex-col px-6 pt-8 pb-8"
       initial="hidden"
       animate="show"
       exit={{ opacity: 0, y: -24, transition: exitFast }}
       variants={{ show: { transition: stagger(0.08) } }}
     >
+      {/* Warm crimson light from the top and a coral glow behind the orb, so the screen isn't flat. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(90%_45%_at_50%_0%,color-mix(in_oklab,var(--color-crimson)_60%,transparent),transparent),radial-gradient(45%_25%_at_50%_58%,color-mix(in_oklab,var(--color-coral)_22%,transparent),transparent)]"
+      />
       <motion.header variants={popItem} className="flex items-center justify-between">
         <Logo size={34} tone="theme" />
         <span className="rounded-chip bg-ink-3 px-2.5 py-1 text-[0.8rem] font-bold text-mute ring-1 ring-line">हिंदी ⇄ ಕನ್ನಡ</span>

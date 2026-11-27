@@ -10,43 +10,49 @@
 @import "@fontsource/noto-sans-kannada/600.css";
 
 /*
- * Hera palette: "rose & wine".
- * Night ground is deep wine, so the screen glows softly in a dark auto instead of glaring.
- * Rose is the one loud colour: listening, the main button, the locked-in moments.
- * Blush marks the driver's side of the conversation. Green still means "all good" (fare locked),
- * coral is for route warnings only. SOS has no colour at all, by design.
+ * Hera palette: "crimson & peach", built from red/pink Awwwards Sites of the Day:
+ *   crimson #B00E2F + peach #FEE5CA (Mr. Pops), salmon #FF9398 + teal #49C5B6 (Sussex Taps,
+ *   Panasonic AV), coral #FF6464 (Joshua's World), mustard #ECD06F (UI Kids).
+ * In the app: coral is the one loud colour (listening, main buttons), salmon marks the driver's
+ * side, teal means "all good" (fare locked), mustard (auto-rickshaw yellow) is route warnings.
+ * SOS has no colour at all, by design.
  *
- * `ink*` / `paper*` swap for the daytime theme. `wine*`, `petal*`, `cream` never swap:
- * the landing page uses them so its light and dark sections stay as designed.
+ * `ink*` / `paper*` swap for the daytime theme. The named brand colours never swap.
  */
 @theme {
-  --color-ink: #2b0f1c;
-  --color-ink-2: #331422;
-  --color-ink-3: #3f1a2c;
-  --color-ink-4: #4d2338;
-  --color-line: #5e2d44;
-  --color-paper: #fff3f5;
-  --color-paper-2: #f6d9e1;
-  --color-mute: #d9a7b7;
-  --color-faint: #a87588;
+  --color-ink: #1f0710;
+  --color-ink-2: #2a0b16;
+  --color-ink-3: #36101f;
+  --color-ink-4: #451629;
+  --color-line: #5c1f35;
+  --color-paper: #fff6ec;
+  --color-paper-2: #fee5ca;
+  --color-mute: #eaa9a6;
+  --color-faint: #b07278;
 
-  --color-rose: #f2547d;
-  --color-rose-deep: #c9325c;
-  --color-rose-ink: #2b0f1c;
-  --color-blush: #ffd3de;
-  --color-leaf: #2fbf8a;
-  --color-leaf-soft: #193a2e;
-  --color-signal: #ff8a4c;
-  --color-signal-soft: #48201a;
+  --color-rose: #ff6464;
+  --color-rose-deep: #d9303f;
+  --color-rose-ink: #1f0710;
+  --color-blush: #ff9398;
+  --color-leaf: #49c5b6;
+  --color-leaf-soft: #10322e;
+  --color-signal: #ecd06f;
+  --color-signal-soft: #3a2c0c;
 
-  /* Fixed brand colours (landing page, logo). */
-  --color-wine: #2b0f1c;
-  --color-wine-2: #3a1627;
-  --color-wine-3: #4d2338;
-  --color-berry: #7a1f3d;
-  --color-petal: #ffe4ea;
-  --color-petal-2: #ffd3de;
-  --color-cream: #fff7f8;
+  /* Fixed brand colours (landing page, logo, backdrops). */
+  --color-crimson: #b00e2f;
+  --color-coral: #ff6464;
+  --color-salmon: #ff9398;
+  --color-peach: #fee5ca;
+  --color-teal: #49c5b6;
+  --color-mustard: #ecd06f;
+  --color-wine: #1f0710;
+  --color-wine-2: #2c0b17;
+  --color-wine-3: #3d1121;
+  --color-berry: #b00e2f;
+  --color-petal: #fee5ca;
+  --color-petal-2: #fdd3b0;
+  --color-cream: #fff6ec;
 
   --font-display: "Bricolage Grotesque Variable", "Atkinson Hyperlegible", ui-sans-serif, sans-serif;
   --font-sans: "Atkinson Hyperlegible", "Noto Sans Devanagari", "Noto Sans Kannada", ui-sans-serif, system-ui, sans-serif;
@@ -87,50 +93,66 @@
     0% { transform: scale(0.9); opacity: 0.55; }
     100% { transform: scale(1.65); opacity: 0; }
   }
+  --animate-drift-a: drift-a 18s ease-in-out infinite alternate;
+  --animate-drift-b: drift-b 23s ease-in-out infinite alternate;
+  --animate-drift-c: drift-c 27s ease-in-out infinite alternate;
+
+  @keyframes drift-a {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(18%, 14%) scale(1.25); }
+  }
+  @keyframes drift-b {
+    0% { transform: translate(0, 0) scale(1.1); }
+    100% { transform: translate(-22%, 10%) scale(0.85); }
+  }
+  @keyframes drift-c {
+    0% { transform: translate(0, 0) scale(0.9); }
+    100% { transform: translate(12%, -18%) scale(1.2); }
+  }
   @keyframes marquee {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
   }
 }
 
-/* Daytime theme: blush ground, wine text. Follows the phone unless the user picked one. */
+/* Daytime theme: peach ground, deep-red text. Follows the phone unless the user picked one. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --color-ink: #fff5f7;
-    --color-ink-2: #ffeaf0;
-    --color-ink-3: #ffdfe7;
-    --color-ink-4: #f9ccd9;
-    --color-line: #efb6c6;
-    --color-paper: #2b0f1c;
-    --color-paper-2: #5a2a3e;
-    --color-mute: #7d4a5e;
-    --color-faint: #a87588;
-    --color-rose: #de3e69;
-    --color-rose-ink: #fff7f8;
-    --color-blush: #8e2447;
-    --color-leaf: #17865c;
-    --color-leaf-soft: #d8f2e7;
-    --color-signal: #c4501a;
-    --color-signal-soft: #ffe1d2;
+    --color-ink: #fff6ec;
+    --color-ink-2: #feebd6;
+    --color-ink-3: #fde0c4;
+    --color-ink-4: #f8cdb0;
+    --color-line: #edb79a;
+    --color-paper: #1f0710;
+    --color-paper-2: #5c1f2c;
+    --color-mute: #7e3b3f;
+    --color-faint: #a86a6a;
+    --color-rose: #c8102e;
+    --color-rose-ink: #fff6ec;
+    --color-blush: #b00e2f;
+    --color-leaf: #1e8c80;
+    --color-leaf-soft: #d4f0ec;
+    --color-signal: #8a6100;
+    --color-signal-soft: #fbefc4;
   }
 }
 :root[data-theme="light"] {
-  --color-ink: #fff5f7;
-  --color-ink-2: #ffeaf0;
-  --color-ink-3: #ffdfe7;
-  --color-ink-4: #f9ccd9;
-  --color-line: #efb6c6;
-  --color-paper: #2b0f1c;
-  --color-paper-2: #5a2a3e;
-  --color-mute: #7d4a5e;
-  --color-faint: #a87588;
-  --color-rose: #de3e69;
-  --color-rose-ink: #fff7f8;
-  --color-blush: #8e2447;
-  --color-leaf: #17865c;
-  --color-leaf-soft: #d8f2e7;
-  --color-signal: #c4501a;
-  --color-signal-soft: #ffe1d2;
+  --color-ink: #fff6ec;
+  --color-ink-2: #feebd6;
+  --color-ink-3: #fde0c4;
+  --color-ink-4: #f8cdb0;
+  --color-line: #edb79a;
+  --color-paper: #1f0710;
+  --color-paper-2: #5c1f2c;
+  --color-mute: #7e3b3f;
+  --color-faint: #a86a6a;
+  --color-rose: #c8102e;
+  --color-rose-ink: #fff6ec;
+  --color-blush: #b00e2f;
+  --color-leaf: #1e8c80;
+  --color-leaf-soft: #d4f0ec;
+  --color-signal: #8a6100;
+  --color-signal-soft: #fbefc4;
 }
 
 @layer base {
@@ -187,21 +209,23 @@
     transition-timing-function: var(--ease-in-expo), ease, ease, ease, ease;
   }
 
-  /* Quiet grain on the laptop backdrop so the dark ground isn't a flat slab. */
-  .grain {
-    background-image: radial-gradient(color-mix(in oklab, var(--color-paper) 6%, transparent) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
 
   /* Leaflet: OSM tiles re-toned to sit in the dark ground; untouched in the light theme. */
   .leaflet-container { background: var(--color-ink-3); font-family: var(--font-sans); }
-  .hera-tiles { filter: invert(1) hue-rotate(180deg) sepia(0.45) hue-rotate(295deg) saturate(1.4) brightness(0.8) contrast(0.9); }
+  .hera-tiles { filter: invert(1) hue-rotate(180deg) sepia(0.5) hue-rotate(310deg) saturate(1.6) brightness(0.78) contrast(0.92); }
   :root[data-theme="light"] .hera-tiles { filter: none; }
   @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hera-tiles { filter: none; } }
   .leaflet-control-attribution { font-size: 9px !important; background: color-mix(in oklab, var(--color-ink) 70%, transparent) !important; color: var(--color-mute) !important; }
   .leaflet-control-attribution a { color: var(--color-mute) !important; }
   .leaflet-tooltip.hera-tip { background: var(--color-ink); color: var(--color-paper); border: 0; border-radius: 6px; font-weight: 700; font-size: 12px; box-shadow: none; padding: 2px 8px; }
   .leaflet-tooltip.hera-tip::before { display: none; }
+
+  /* Film grain over the vivid backdrops so the gradients don't band or look flat. */
+  .grain-overlay {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+    opacity: 0.35;
+  }
 
   .scrollbar-none { scrollbar-width: none; }
   .scrollbar-none::-webkit-scrollbar { display: none; }
