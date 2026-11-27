@@ -186,6 +186,8 @@
     text-wrap: balance;
   }
   p { text-wrap: pretty; }
+  /* Opening /#section directly lands below the fixed landing header. */
+  section[id] { scroll-margin-top: 88px; }
   :lang(hi), :lang(kn) { font-family: var(--font-indic); line-height: 1.6; }
 
   /* One visible, high-contrast focus ring everywhere. */

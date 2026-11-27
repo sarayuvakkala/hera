@@ -2,15 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
-import { ArrowRight, AudioLines, EarOff, Eye, Lock, PhoneOff, ShieldCheck, Smartphone, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
+import { ArrowRight, AudioLines, EarOff, Eye, Lock, Menu, PhoneOff, ShieldCheck, Smartphone, Users, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { PHOTOS } from "@/lib/photos";
 import { cn } from "@/lib/cn";
-import { springPop, springSoft } from "@/lib/motion";
+import { exitFast, popItem, springGlide, springPop, springSoft, stagger } from "@/lib/motion";
 import { CountUp, Float, Reveal } from "./bits";
 import { HowItWorks } from "./HowItWorks";
+import { onSectionLink } from "./scroll";
 import { VividBackdrop } from "@/components/brand/VividBackdrop";
 
 const NAV = [
@@ -19,35 +20,135 @@ const NAV = [
   { href: "#drivers", label: "For drivers" },
 ];
 
+/** Which section is in the middle of the screen, for the navbar highlight. */
+function useActiveSection(ids: string[]): string | null {
+  const [active, setActive] = useState<string | null>(null);
+  useEffect(() => {
+    const seen = new Map<string, boolean>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => seen.set(e.target.id, e.isIntersecting));
+        setActive(ids.find((id) => seen.get(id)) ?? null);
+      },
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [ids]);
+  return active;
+}
+
+const SECTION_IDS = NAV.map((n) => n.href.slice(1));
+
 function Header() {
   const { scrollY } = useScroll();
   const [solid, setSolid] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const active = useActiveSection(SECTION_IDS);
   useMotionValueEvent(scrollY, "change", (y) => setSolid(y > 40));
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu]);
 
   return (
     <header
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-300",
-        solid ? "bg-wine/80 shadow-[0_10px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-md" : "bg-transparent",
+        solid || menu ? "bg-wine/85 shadow-[0_10px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-md" : "bg-transparent",
       )}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-        <Link href="/" aria-label="Hera, home" className="rounded-control">
+        <Link
+          href="/"
+          aria-label="Hera, back to top"
+          className="rounded-control"
+          onClick={(e) => {
+            e.preventDefault();
+            setMenu(false);
+            history.replaceState(null, "", "/");
+            window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          }}
+        >
           <Logo size={38} />
         </Link>
-        <nav aria-label="Sections" className="hidden items-center gap-8 md:flex">
-          {NAV.map((n) => (
-            <a key={n.href} href={n.href} className="font-bold text-cream/80 transition-colors hover:text-cream">
-              {n.label}
-            </a>
-          ))}
+        <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
+          {NAV.map((n) => {
+            const on = active === n.href.slice(1);
+            return (
+              <a
+                key={n.href}
+                href={n.href}
+                onClick={onSectionLink}
+                aria-current={on ? "location" : undefined}
+                className={cn("relative rounded-full px-4 py-2 font-bold transition-colors", on ? "text-wine" : "text-cream/80 hover:text-cream")}
+              >
+                {on && <motion.span layoutId="nav-pill" transition={springGlide} className="absolute inset-0 rounded-full bg-peach" aria-hidden />}
+                <span className="relative">{n.label}</span>
+              </a>
+            );
+          })}
         </nav>
-        <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }} transition={springPop}>
-          <Link href="/app" className="flex items-center gap-2 rounded-full bg-peach px-5 py-2.5 font-extrabold text-crimson">
-            Try the demo <ArrowRight aria-hidden className="size-4" />
-          </Link>
-        </motion.div>
+        <div className="flex items-center gap-2">
+          <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }} transition={springPop}>
+            <Link href="/app" className="flex items-center gap-2 rounded-full bg-peach px-5 py-2.5 font-extrabold text-crimson">
+              Try the demo <ArrowRight aria-hidden className="hidden size-4 sm:block" />
+            </Link>
+          </motion.div>
+          <motion.button
+            type="button"
+            onClick={() => setMenu((m) => !m)}
+            whileTap={{ scale: 0.88 }}
+            transition={springPop}
+            aria-expanded={menu}
+            aria-controls="mobile-nav"
+            aria-label={menu ? "Close menu" : "Open menu"}
+            className="grid size-11 place-items-center rounded-full bg-cream/10 text-cream ring-1 ring-cream/20 md:hidden"
+          >
+            {menu ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
+          </motion.button>
+        </div>
       </div>
+
+      <AnimatePresence>
+        {menu && (
+          <motion.nav
+            id="mobile-nav"
+            aria-label="Sections"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1, transition: springSoft }}
+            exit={{ height: 0, opacity: 0, transition: exitFast }}
+            className="overflow-hidden md:hidden"
+          >
+            <motion.ul className="grid gap-1 px-5 pb-5" initial="hidden" animate="show" variants={{ show: { transition: stagger(0.05, 0.05) } }}>
+              {NAV.map((n) => (
+                <motion.li key={n.href} variants={popItem}>
+                  <a
+                    href={n.href}
+                    onClick={(e) => {
+                      setMenu(false);
+                      onSectionLink(e);
+                    }}
+                    className={cn(
+                      "flex items-center justify-between rounded-[18px] px-4 py-3.5 font-display text-[1.3rem] font-bold",
+                      active === n.href.slice(1) ? "bg-peach text-wine" : "bg-cream/5 text-cream",
+                    )}
+                  >
+                    {n.label}
+                    <ArrowRight aria-hidden className="size-5 opacity-60" />
+                  </a>
+                </motion.li>
+              ))}
+            </motion.ul>
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 }
@@ -99,7 +200,7 @@ function Hero() {
                 Try the demo ride <ArrowRight aria-hidden className="size-5" />
               </Link>
             </motion.div>
-            <a href="#how" className="press rounded-full px-6 py-4 text-[1.05rem] font-bold text-peach ring-2 ring-peach/50 hover:bg-peach/10 hover:ring-peach">
+            <a href="#how" onClick={onSectionLink} className="press rounded-full px-6 py-4 text-[1.05rem] font-bold text-peach ring-2 ring-peach/50 hover:bg-peach/10 hover:ring-peach">
               See how it works
             </a>
           </motion.div>
