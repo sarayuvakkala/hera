@@ -32,12 +32,12 @@ export function TranscriptBubble({ item }: { item: TranscriptItem }) {
       transition={springSoft}
       className={cn("flex flex-col gap-1.5", mine ? "items-end" : "items-start")}
     >
-      <span className={cn("px-1 text-[0.8rem] font-bold tracking-wide uppercase", mine ? "text-auto" : "text-mint")}>{who}</span>
+      <span className={cn("px-1 text-[0.8rem] font-bold tracking-wide uppercase", mine ? "text-rose" : "text-blush")}>{who}</span>
       <div
         className={cn(
           "max-w-[88%] px-4 py-3",
           mine
-            ? "rounded-[20px] rounded-br-[6px] bg-auto/14 ring-1 ring-auto/35"
+            ? "rounded-[20px] rounded-br-[6px] bg-rose/14 ring-1 ring-rose/35"
             : "rounded-[20px] rounded-bl-[6px] bg-ink-3 ring-1 ring-line",
         )}
       >

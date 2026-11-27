@@ -21,15 +21,21 @@ With no backend, or no Sarvam key, the app shows "demo mode" and the **Demo ride
 
 | Path | What |
 |---|---|
-| `app/` | Ride (`/`), Setup, Alert log, Summary |
+| `app/page.tsx` | Landing page (`/`): photos, how it works, safety promises, drivers |
+| `app/app/` | The app: Ride (`/app`), Setup, Alert log, Summary |
 | `components/ride/` | Listening orb, transcript bubbles, fare card, route check-in, map, demo drawer, hold-to-talk, phrase chips |
-| `components/stage/` | Laptop-only side panel: what the driver hears, and the family's phone (demo view) |
+| `components/landing/` | Landing sections and scroll animations |
+| `components/brand/Logo.tsx` | The Hera mark (also `app/icon.svg`) |
 | `lib/ride/store.ts` | One reducer for every server event. `sos_state` only touches the Alert log |
 | `lib/ride/engine.tsx` | WebSocket, mic + VAD, playback queue, simulated GPS, demo player |
 | `lib/audio/` | 16 kHz WAV encoding, VAD turns, hold-to-talk recorder, chime + playback queue |
 | `lib/profile.tsx` | Her profile, voiceprint and `voice_id`, in IndexedDB only |
 
-Screen sizes: under 768 px the app fills the screen. From 768 px it sits in a phone frame, and from 1024 px the stage panel appears beside it.
+Screen sizes: under 768 px the app fills the screen. From 768 px it sits in a phone frame over a blurred photo of Bengaluru at night.
+
+Theme: "rose & wine" (`app/globals.css`). `ink`/`paper` tokens swap for the daytime theme. `wine`, `petal` and `cream` are fixed brand colours used by the landing page and logo.
+
+Photos are from Pexels (free licence). They are in `public/images/` and credited in `lib/photos.ts` and the landing page footer.
 
 ## The silent SOS rule
 

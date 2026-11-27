@@ -54,7 +54,7 @@ export function DemoDrawer() {
           {actions.map(({ icon: Icon, label, hint, onClick }) => (
             <motion.li key={label} variants={popItem}>
               <button type="button" onClick={() => run(onClick)} className="press flex w-full items-center gap-3 rounded-control bg-ink-3 p-3.5 text-left ring-1 ring-line hover:bg-ink-4">
-                <span className="grid size-10 place-items-center rounded-full bg-ink-4 text-auto">
+                <span className="grid size-10 place-items-center rounded-full bg-ink-4 text-rose">
                   <Icon aria-hidden className="size-5" strokeWidth={2} />
                 </span>
                 <span>

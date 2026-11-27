@@ -9,6 +9,7 @@ import { useVoiceAiReady } from "@/lib/health";
 import { EXAMPLE_WAKE, contactNames, useProfile } from "@/lib/profile";
 import { useWakeListener } from "@/lib/ride/useWakeListener";
 import { StartRideSheet } from "@/components/start/StartRideSheet";
+import { Logo } from "@/components/brand/Logo";
 import { useRide, useRideDispatch } from "@/lib/ride/RideProvider";
 import { useEngine } from "@/lib/ride/engine";
 import { formatPlate } from "@/lib/format";
@@ -57,9 +58,7 @@ function IdleHome() {
       variants={{ show: { transition: stagger(0.08) } }}
     >
       <motion.header variants={popItem} className="flex items-center justify-between">
-        <p className="font-display text-[1.6rem] font-extrabold tracking-tight">
-          Hera<span className="text-auto">.</span>
-        </p>
+        <Logo size={34} tone="theme" />
         <span className="rounded-chip bg-ink-3 px-2.5 py-1 text-[0.8rem] font-bold text-mute ring-1 ring-line">हिंदी ⇄ ಕನ್ನಡ</span>
       </motion.header>
 
@@ -113,7 +112,7 @@ function IdleHome() {
 
       <motion.div variants={popItem} className="flex flex-col gap-3">
         {loaded && !profile && (
-          <Link href="/setup" className="press flex items-center justify-center gap-2 rounded-control bg-paper py-4 text-lead font-extrabold text-ink">
+          <Link href="/app/setup" className="press flex items-center justify-center gap-2 rounded-control bg-paper py-4 text-lead font-extrabold text-ink">
             <UserRoundCog aria-hidden className="size-5" /> Set up (2 min)
           </Link>
         )}
@@ -131,7 +130,7 @@ function IdleHome() {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.94 }}
           transition={springPop}
-          className="flex items-center justify-center gap-2.5 rounded-control bg-auto py-4 text-lead font-extrabold text-auto-ink shadow-[0_12px_40px_-12px_var(--color-auto)]"
+          className="flex items-center justify-center gap-2.5 rounded-control bg-rose py-4 text-lead font-extrabold text-rose-ink shadow-[0_12px_40px_-12px_var(--color-rose)]"
         >
           <CirclePlay aria-hidden className="size-6" strokeWidth={2.2} />
           Demo ride
@@ -162,7 +161,7 @@ function ActiveRide() {
 
   const endRide = () => {
     engine.endRide();
-    router.push("/summary");
+    router.push("/app/summary");
   };
 
   const answerRoute = (ok: boolean) => {
@@ -195,8 +194,8 @@ function ActiveRide() {
             )}
             {ride.mode === "demo" && engine.demo.playing && (
               <span className="relative flex size-2.5" role="img" aria-label="Demo playing">
-                <span className="absolute inset-0 animate-ripple rounded-full bg-auto" />
-                <span className="relative size-2.5 rounded-full bg-auto" />
+                <span className="absolute inset-0 animate-ripple rounded-full bg-rose" />
+                <span className="relative size-2.5 rounded-full bg-rose" />
               </span>
             )}
             <DemoDrawer />

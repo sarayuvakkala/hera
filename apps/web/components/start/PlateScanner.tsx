@@ -65,10 +65,10 @@ export function PlateScanner({ onPlate }: { onPlate: (plate: string) => void }) 
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-surface bg-black ring-1 ring-line">
       <video ref={video} className="size-full object-cover" muted playsInline aria-label="Camera preview for the auto's QR card" />
-      <div className="pointer-events-none absolute inset-8 rounded-control border-2 border-auto/80" aria-hidden />
+      <div className="pointer-events-none absolute inset-8 rounded-control border-2 border-rose/80" aria-hidden />
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute inset-x-8 h-0.5 bg-auto shadow-[0_0_12px_var(--color-auto)]"
+        className="pointer-events-none absolute inset-x-8 h-0.5 bg-rose shadow-[0_0_12px_var(--color-rose)]"
         initial={{ top: "15%" }}
         animate={reduce ? { top: "50%" } : { top: ["15%", "85%", "15%"] }}
         transition={{ duration: 2.4, repeat: Infinity, ease: [0.45, 0, 0.55, 1] }}

@@ -27,7 +27,7 @@ export function StatusBanner() {
           exit={{ height: 0, opacity: 0, transition: exitFast }}
           className="overflow-hidden"
         >
-          <div className="flex items-center gap-3 bg-auto px-5 py-2.5 text-auto-ink">
+          <div className="flex items-center gap-3 bg-rose px-5 py-2.5 text-rose-ink">
             <message.icon aria-hidden className="size-[18px] shrink-0" strokeWidth={2} />
             <p className="text-[0.95rem] leading-tight font-bold">
               {message.text}

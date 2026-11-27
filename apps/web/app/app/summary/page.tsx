@@ -45,7 +45,7 @@ export default function SummaryPage() {
         <MapPinned aria-hidden className="size-4 text-leaf" /> Auto {formatPlate(data.plate)} to Indiranagar Metro
       </motion.p>
 
-      <motion.div variants={popItem} className="mt-7 rounded-surface bg-auto p-6 text-auto-ink">
+      <motion.div variants={popItem} className="mt-7 rounded-surface bg-rose p-6 text-rose-ink">
         <p className="text-[0.9rem] font-bold uppercase">Pay the driver</p>
         <motion.p initial={{ scale: 0.6, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...springPop, delay: 0.25 }} className="mt-1 origin-left font-display text-[4rem] leading-none font-extrabold tabular-nums">
           {data.fare !== null ? `₹${data.fare}` : "Meter"}
@@ -67,10 +67,10 @@ export default function SummaryPage() {
       </motion.dl>
 
       <motion.div variants={popItem} className="mt-8 flex flex-col gap-3">
-        <Link href="/alerts" className="press rounded-control bg-ink-3 py-3.5 text-center font-bold ring-1 ring-line">
+        <Link href="/app/alerts" className="press rounded-control bg-ink-3 py-3.5 text-center font-bold ring-1 ring-line">
           See the alert log
         </Link>
-        <Link href="/" className="press rounded-control py-3 text-center font-bold text-mute hover:text-paper">
+        <Link href="/app" className="press rounded-control py-3 text-center font-bold text-mute hover:text-paper">
           Back to start
         </Link>
       </motion.div>

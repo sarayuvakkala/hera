@@ -20,7 +20,7 @@ function Bars() {
     return (
       <div className="flex h-9 items-center gap-[5px]" aria-hidden>
         {[14, 26, 32, 22, 12].map((h, i) => (
-          <span key={i} className="w-[5px] rounded-full bg-auto-ink" style={{ height: h }} />
+          <span key={i} className="w-[5px] rounded-full bg-rose-ink" style={{ height: h }} />
         ))}
       </div>
     );
@@ -30,7 +30,7 @@ function Bars() {
       {[0.55, 0.9, 1, 0.75, 0.5].map((peak, i) => (
         <motion.span
           key={i}
-          className="w-[5px] rounded-full bg-auto-ink"
+          className="w-[5px] rounded-full bg-rose-ink"
           initial={{ height: 6 }}
           animate={{ height: [6, 36 * peak, 10, 30 * peak, 6] }}
           transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.09, ease: [0.45, 0, 0.55, 1] }}
@@ -57,7 +57,7 @@ export function ListeningOrb({ state, size = "lg", caption = true }: { state: Li
             <span
               key={delay}
               aria-hidden
-              className="absolute inset-0 animate-ripple rounded-full border-2 border-auto/60"
+              className="absolute inset-0 animate-ripple rounded-full border-2 border-rose/60"
               style={{ animationDelay: `${delay}s` }}
             />
           ))}
@@ -65,7 +65,7 @@ export function ListeningOrb({ state, size = "lg", caption = true }: { state: Li
           className={cn(
             "relative grid place-items-center rounded-full",
             big ? "size-36" : "size-14",
-            lit ? "bg-auto text-auto-ink shadow-[0_0_60px_-8px_var(--color-auto)]" : "bg-ink-3 text-mute ring-1 ring-line",
+            lit ? "bg-rose text-rose-ink shadow-[0_0_60px_-8px_var(--color-rose)]" : "bg-ink-3 text-mute ring-1 ring-line",
             state === "idle" && big && "animate-breathe",
           )}
           animate={{ scale: state === "speaking" ? 1.06 : state === "translating" ? 0.94 : 1 }}

@@ -21,7 +21,7 @@ export default function LeafletMap({ sim }: { sim: RouteSim }) {
 
   useEffect(() => {
     if (!el.current || map.current) return;
-    const auto = css("--color-auto") ?? "#f6c514";
+    const rose = css("--color-rose") ?? "#f2547d";
     const leaf = css("--color-leaf") ?? "#34a66e";
     const signal = css("--color-signal") ?? "#ff6a3d";
 
@@ -39,7 +39,7 @@ export default function LeafletMap({ sim }: { sim: RouteSim }) {
 
     const route = MOCK_ROUTE.map((p) => [p.lat, p.lng] as L.LatLngTuple);
     L.polyline(route, { color: "#000", weight: 9, opacity: 0.35 }).addTo(m);
-    L.polyline(route, { color: auto, weight: 5, lineCap: "round" }).addTo(m);
+    L.polyline(route, { color: rose, weight: 5, lineCap: "round" }).addTo(m);
     L.circleMarker([DESTINATION.position.lat, DESTINATION.position.lng], { radius: 8, color: "#000", weight: 2, fillColor: leaf, fillOpacity: 1 })
       .bindTooltip(DESTINATION.name, { permanent: true, direction: "top", offset: [0, -8], className: "hera-tip" })
       .addTo(m);

@@ -70,7 +70,7 @@ export function ClipRecorder({
           aria-label={recording ? "Stop recording" : "Record"}
           className={cn(
             "relative grid size-16 shrink-0 place-items-center rounded-full disabled:opacity-40",
-            recording ? "bg-signal text-ink" : "bg-auto text-auto-ink",
+            recording ? "bg-signal text-ink" : "bg-rose text-rose-ink",
           )}
         >
           {recording && <span aria-hidden className="absolute inset-0 animate-ripple rounded-full bg-signal" />}

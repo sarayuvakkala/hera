@@ -1,5 +1,5 @@
-import { RideScreen } from "@/components/ride/RideScreen";
+import { Landing } from "@/components/landing/Landing";
 
-export default function RidePage() {
-  return <RideScreen />;
+export default function HomePage() {
+  return <Landing />;
 }

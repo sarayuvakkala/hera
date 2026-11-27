@@ -160,7 +160,7 @@ function SetupWizard() {
             Step {step + 1} of {STEPS.length} · {STEPS[step]}
           </p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-3" aria-hidden>
-            <motion.div className="h-full rounded-full bg-auto" animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }} transition={springGlide} />
+            <motion.div className="h-full rounded-full bg-rose" animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }} transition={springGlide} />
           </div>
         </div>
       </div>
@@ -198,7 +198,7 @@ function SetupWizard() {
                       whileTap={{ scale: 0.95 }}
                       transition={springPop}
                       aria-pressed={language === code}
-                      className={cn("flex items-center justify-between rounded-surface p-5 text-left ring-1", language === code ? "bg-auto text-auto-ink ring-auto" : "bg-ink-3 ring-line")}
+                      className={cn("flex items-center justify-between rounded-surface p-5 text-left ring-1", language === code ? "bg-rose text-rose-ink ring-rose" : "bg-ink-3 ring-line")}
                     >
                       <span>
                         <span lang={code.slice(0, 2)} className="block font-display text-[1.8rem] font-extrabold">
@@ -226,7 +226,7 @@ function SetupWizard() {
                         onChange={(e) => setContacts(contacts.map((c, j) => (j === i ? e.target.value : c)))}
                         placeholder={i === 0 ? "Mom" : "Priya"}
                         autoComplete="off"
-                        className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 text-lead ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-auto focus:outline-none"
+                        className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 text-lead ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-rose focus:outline-none"
                       />
                     </label>
                   ))}
@@ -243,10 +243,10 @@ function SetupWizard() {
                 </p>
                 <motion.ul className="mt-6 grid gap-2.5" initial="hidden" animate="show" variants={{ show: { transition: stagger(0.05) } }}>
                   {DRIVER_VOICES.map((v) => (
-                    <motion.li key={v.id} variants={popItem} className={cn("flex items-center gap-3 rounded-control p-3 ring-1", voice === v.id ? "bg-auto/14 ring-auto" : "bg-ink-3 ring-line")}>
+                    <motion.li key={v.id} variants={popItem} className={cn("flex items-center gap-3 rounded-control p-3 ring-1", voice === v.id ? "bg-rose/14 ring-rose" : "bg-ink-3 ring-line")}>
                       <button type="button" onClick={() => setVoice(v.id)} aria-pressed={voice === v.id} className="flex flex-1 items-center gap-3 text-left">
-                        <span className={cn("grid size-6 place-items-center rounded-full ring-2", voice === v.id ? "bg-auto ring-auto" : "ring-line")}>
-                          {voice === v.id && <Check aria-hidden className="size-4 text-auto-ink" strokeWidth={3} />}
+                        <span className={cn("grid size-6 place-items-center rounded-full ring-2", voice === v.id ? "bg-rose ring-rose" : "ring-line")}>
+                          {voice === v.id && <Check aria-hidden className="size-4 text-rose-ink" strokeWidth={3} />}
                         </span>
                         <span>
                           <span className="block font-bold">{v.name}</span>
@@ -278,7 +278,7 @@ function SetupWizard() {
                 <h1 id="step-title" className="text-[2rem] font-extrabold">Read three sentences</h1>
                 <p className="mt-1 text-paper-2">About 20 seconds. Hera uses this to know it&apos;s you, and to speak your words in your voice.</p>
                 <label className="mt-5 flex items-start gap-3 rounded-control bg-ink-3 p-4 ring-1 ring-line">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-5 accent-[var(--color-auto)]" />
+                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-5 accent-[var(--color-rose)]" />
                   <span className="text-[0.95rem]">
                     <span className="font-bold">I agree to voice copying for my rides.</span> My voiceprint stays on this phone. A copy of my voice is only played on this phone&apos;s speaker, never sent to calls or contacts.
                   </span>
@@ -349,12 +349,12 @@ function SetupWizard() {
             disabled={!canNext}
             whileTap={{ scale: 0.95 }}
             transition={springPop}
-            className="flex w-full items-center justify-center gap-2 rounded-control bg-auto py-4 text-lead font-extrabold text-auto-ink disabled:bg-ink-3 disabled:text-faint"
+            className="flex w-full items-center justify-center gap-2 rounded-control bg-rose py-4 text-lead font-extrabold text-rose-ink disabled:bg-ink-3 disabled:text-faint"
           >
             Next <ArrowRight aria-hidden className="size-5" />
           </motion.button>
         ) : result ? (
-          <motion.button type="button" onClick={() => router.push("/")} whileTap={{ scale: 0.95 }} transition={springPop} className="w-full rounded-control bg-auto py-4 text-lead font-extrabold text-auto-ink">
+          <motion.button type="button" onClick={() => router.push("/app")} whileTap={{ scale: 0.95 }} transition={springPop} className="w-full rounded-control bg-rose py-4 text-lead font-extrabold text-rose-ink">
             Done
           </motion.button>
         ) : (
@@ -364,7 +364,7 @@ function SetupWizard() {
             disabled={saving}
             whileTap={{ scale: 0.95 }}
             transition={springPop}
-            className="flex w-full items-center justify-center gap-2 rounded-control bg-auto py-4 text-lead font-extrabold text-auto-ink disabled:opacity-70"
+            className="flex w-full items-center justify-center gap-2 rounded-control bg-rose py-4 text-lead font-extrabold text-rose-ink disabled:opacity-70"
           >
             {saving ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <ShieldCheck aria-hidden className="size-5" />}
             {saving ? "Checking your voice…" : "Save on this phone"}
@@ -383,7 +383,7 @@ function PhraseField({ label, value, onChange }: { label: string; value: string;
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="off"
-        className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 text-lead ring-1 ring-line focus:ring-2 focus:ring-auto focus:outline-none"
+        className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 text-lead ring-1 ring-line focus:ring-2 focus:ring-rose focus:outline-none"
       />
     </label>
   );

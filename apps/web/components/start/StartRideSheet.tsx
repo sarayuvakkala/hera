@@ -102,10 +102,10 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                     placeholder="KA 05 AB 1234"
                     autoCapitalize="characters"
                     autoComplete="off"
-                    className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 font-display text-[1.4rem] font-bold tracking-wide uppercase ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-auto focus:outline-none"
+                    className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 font-display text-[1.4rem] font-bold tracking-wide uppercase ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-rose focus:outline-none"
                   />
                 </label>
-                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-control bg-auto py-3.5 font-extrabold text-auto-ink disabled:bg-ink-3 disabled:text-faint">
+                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-control bg-rose py-3.5 font-extrabold text-rose-ink disabled:bg-ink-3 disabled:text-faint">
                   Use this number
                 </button>
               </form>
@@ -126,7 +126,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                 <button type="button" onClick={() => setPhase("plate")} className="press flex items-center justify-center gap-2 rounded-control bg-ink-3 py-3.5 font-bold ring-1 ring-line">
                   <Pencil aria-hidden className="size-4" /> Change
                 </button>
-                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-control bg-auto py-3.5 font-extrabold text-auto-ink disabled:opacity-40">
+                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-control bg-rose py-3.5 font-extrabold text-rose-ink disabled:opacity-40">
                   <Check aria-hidden className="size-5" /> Haan, start
                 </button>
               </div>
@@ -149,7 +149,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                   close();
                   void engine.demo.start();
                 }}
-                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-control bg-auto py-3.5 font-extrabold text-auto-ink"
+                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-control bg-rose py-3.5 font-extrabold text-rose-ink"
               >
                 <CirclePlay aria-hidden className="size-5" /> Play the demo ride
               </button>
