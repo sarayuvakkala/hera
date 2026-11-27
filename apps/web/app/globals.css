@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+/* Self-hosted fonts: the Docker build never depends on Google Fonts being reachable. */
+@import "@fontsource-variable/bricolage-grotesque/index.css";
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+@import "@fontsource/noto-sans-devanagari/400.css";
+@import "@fontsource/noto-sans-devanagari/600.css";
+@import "@fontsource/noto-sans-kannada/400.css";
+@import "@fontsource/noto-sans-kannada/600.css";
+
+/*
+ * Hera palette: "night auto".
+ * Ground is the ink of a Bengaluru street at night. The one loud colour is auto-rickshaw
+ * yellow, kept for listening and the locked fare. Auto-body green means "all good".
+ * Signal orange is for route warnings only. SOS has no colour at all, by design.
+ */
+@theme {
+  --color-ink: #0b1013;
+  --color-ink-2: #11191d;
+  --color-ink-3: #19242a;
+  --color-ink-4: #233037;
+  --color-line: #2b3a41;
+  --color-paper: #f4efe5;
+  --color-paper-2: #e6dfd1;
+  --color-mute: #98a6a5;
+  --color-faint: #64716f;
+
+  --color-auto: #f6c514;
+  --color-auto-deep: #c99b00;
+  --color-auto-ink: #1b1500;
+  --color-leaf: #34a66e;
+  --color-leaf-soft: #173b2b;
+  --color-mint: #c4ead8;
+  --color-signal: #ff6a3d;
+  --color-signal-soft: #3b1d14;
+
+  --font-display: "Bricolage Grotesque Variable", "Atkinson Hyperlegible", ui-sans-serif, sans-serif;
+  --font-sans: "Atkinson Hyperlegible", "Noto Sans Devanagari", "Noto Sans Kannada", ui-sans-serif, system-ui, sans-serif;
+  --font-indic: "Noto Sans Devanagari", "Noto Sans Kannada", "Atkinson Hyperlegible", sans-serif;
+
+  /* Radius hierarchy: chips 6, controls 12, surfaces 24, the phone 44. */
+  --radius-chip: 6px;
+  --radius-control: 12px;
+  --radius-surface: 24px;
+  --radius-phone: 44px;
+
+  /* Type scale tuned for one-handed reading in a moving auto. */
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.5;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 1.35;
+  --text-hero: 2.5rem;
+  --text-hero--line-height: 1.02;
+
+  --ease-in-expo: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* An elastic overshoot for CSS-only transitions (buttons, toggles). */
+  --ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077 21.5%, 1.121 24%,
+    1.149 26.9%, 1.159 30.1%, 1.14 34.6%, 1.04 47.5%, 1.008 54.3%, 0.991 62.3%, 1.001 85.4%, 1
+  );
+
+  --animate-breathe: breathe 2.4s var(--ease-out-expo) infinite;
+  --animate-ripple: ripple 1.8s var(--ease-out-expo) infinite;
+
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.045); }
+  }
+  @keyframes ripple {
+    0% { transform: scale(0.9); opacity: 0.55; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+}
+
+/* Daytime theme: same roles, paper ground. Follows the phone unless the user picked one. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --color-ink: #f4efe5;
+    --color-ink-2: #ebe4d6;
+    --color-ink-3: #e0d7c6;
+    --color-ink-4: #d3c8b4;
+    --color-line: #c7bba5;
+    --color-paper: #11191d;
+    --color-paper-2: #2b3a41;
+    --color-mute: #4f5b5a;
+    --color-faint: #7b8584;
+    --color-leaf: #1f7d50;
+    --color-leaf-soft: #d5ecdf;
+    --color-mint: #134a33;
+    --color-signal: #c43d12;
+    --color-signal-soft: #f7dccf;
+  }
+}
+:root[data-theme="light"] {
+  --color-ink: #f4efe5;
+  --color-ink-2: #ebe4d6;
+  --color-ink-3: #e0d7c6;
+  --color-ink-4: #d3c8b4;
+  --color-line: #c7bba5;
+  --color-paper: #11191d;
+  --color-paper-2: #2b3a41;
+  --color-mute: #4f5b5a;
+  --color-faint: #7b8584;
+  --color-leaf: #1f7d50;
+  --color-leaf-soft: #d5ecdf;
+  --color-mint: #134a33;
+  --color-signal: #c43d12;
+  --color-signal-soft: #f7dccf;
+}
+
+@layer base {
+  html {
+    color-scheme: dark light;
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-ink);
+  }
+  body {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  :lang(hi), :lang(kn) { font-family: var(--font-indic); line-height: 1.6; }
+
+  /* One visible, high-contrast focus ring everywhere. */
+  :focus-visible {
+    outline: 3px solid var(--color-auto);
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: not-allowed; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Pressable: squashes on press, springs back with an elastic overshoot. */
+  .press {
+    transition-property: transform, background-color, color, border-color, box-shadow;
+    transition-duration: 520ms, 160ms, 160ms, 160ms, 200ms;
+    transition-timing-function: var(--ease-spring), ease, ease, ease, ease;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.94);
+    transition-duration: 90ms, 160ms, 160ms, 160ms, 200ms;
+    transition-timing-function: var(--ease-in-expo), ease, ease, ease, ease;
+  }
+
+  /* Quiet grain on the laptop backdrop so the dark ground isn't a flat slab. */
+  .grain {
+    background-image: radial-gradient(color-mix(in oklab, var(--color-paper) 6%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+}

@@ -1,0 +1,69 @@
+import type {
+  DemoScript,
+  HealthResponse,
+  PhrasesResponse,
+  EnrollResponse,
+  RideEndResponse,
+  RideStartRequest,
+  RideStartResponse,
+  WakeCheckRequest,
+  WakeCheckResponse,
+} from "./contract";
+
+/** Base URL of the FastAPI backend. Baked in at build time (Docker build arg / Vercel env). */
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; reason: "offline" | "not_implemented" | "http_error" | "bad_response"; status?: number };
+
+/**
+ * Fetch JSON from the API without ever throwing. The app must keep working with no backend,
+ * so every caller gets a result it can branch on instead of an exception.
+ */
+async function request<T>(path: string, init?: RequestInit, timeoutMs = 8000): Promise<ApiResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 501) return { ok: false, reason: "not_implemented", status: 501 };
+  if (!res.ok) return { ok: false, reason: "http_error", status: res.status };
+  try {
+    return { ok: true, data: (await res.json()) as T };
+  } catch {
+    return { ok: false, reason: "bad_response", status: res.status };
+  }
+}
+
+function postJson<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export const api = {
+  health: () => request<HealthResponse>("/health", undefined, 4000),
+  demoRide: () => request<DemoScript>("/demo/ride"),
+  enroll: (form: FormData) => request<EnrollResponse>("/setup/enroll", { method: "POST", body: form }, 30000),
+  phrases: (form: FormData) => request<PhrasesResponse>("/setup/phrases", { method: "POST", body: form }, 30000),
+  wakeCheck: (body: WakeCheckRequest) => postJson<WakeCheckResponse>("/wake/check", body),
+  rideStart: (body: RideStartRequest) => postJson<RideStartResponse>("/ride/start", body),
+  rideEnd: (rideId: string) => postJson<RideEndResponse>("/ride/end", { ride_id: rideId }),
+};
+
+/** Absolute URL for a file the API serves, such as demo audio. */
+export function apiAsset(path: string): string {
+  if (/^https?:\/\//.test(path)) return path;
+  return `${API_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+/** Turn the server's ws_url into something the browser can open (relative or http → ws). */
+export function toWebSocketUrl(wsUrl: string): string {
+  if (/^wss?:\/\//.test(wsUrl)) return wsUrl;
+  const absolute = apiAsset(wsUrl);
+  return absolute.replace(/^http/, "ws");
+}
