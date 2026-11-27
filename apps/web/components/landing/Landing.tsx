@@ -368,9 +368,6 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1fr_1fr]">
         <div>
           <Logo size={40} />
-          <p className="mt-4 max-w-[40ch]">
-            Built by Sarayu and Deepak for <span className="text-cream">India Runs on Voice</span>, the Scaler × Wispr Flow hackathon, 2026.
-          </p>
         </div>
         <div>
           <p className="font-bold text-cream">Photos from Pexels</p>
