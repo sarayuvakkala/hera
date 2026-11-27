@@ -1,0 +1,7 @@
+# Optional: speaker verification (SpeechBrain ECAPA). CPU-only torch keeps the image small.
+# Install with:  pip install -r requirements-speaker.txt
+# In Docker:     docker compose build --build-arg INSTALL_SPEAKER=1 api
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchaudio
+speechbrain>=1.0

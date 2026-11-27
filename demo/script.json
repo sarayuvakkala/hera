@@ -1,0 +1,17 @@
+{
+  "title": "Hera demo ride (placeholder script)",
+  "placeholder": true,
+  "note": "Replace with the real script and Sarvam-generated audio. Event shapes match PRD section 9; 'at' is seconds from start. sos_state events go to the Alert log only, never the Ride screen. Kannada text needs a native-speaker check.",
+  "duration_s": 24,
+  "events": [
+    { "at": 0.5, "event": { "type": "status", "providers": { "sarvam": "key_not_set" } } },
+    { "at": 2.0, "event": { "type": "transcript", "id": "t_1", "speaker": "you", "text": "इंदिरानगर मेट्रो जाना है", "translation": "ಇಂದಿರಾನಗರ ಮೆಟ್ರೋಗೆ ಹೋಗಬೇಕು", "lang": "hi-IN", "ts": 2.0 } },
+    { "at": 4.0, "event": { "type": "fare", "state": "quoted", "meter": 126, "quoted": null } },
+    { "at": 6.5, "event": { "type": "fare", "state": "locked", "meter": 126, "quoted": null } },
+    { "at": 9.0, "event": { "type": "route_alert", "kind": "detour", "state": "asking" } },
+    { "at": 11.0, "event": { "type": "ask_user", "id": "q_1", "prompt_text": "रास्ता बदल गया है। सब ठीक है?" } },
+    { "at": 15.0, "event": { "type": "sos_state", "state": "armed" } },
+    { "at": 17.0, "event": { "type": "sos_state", "state": "alerting" } },
+    { "at": 22.0, "event": { "type": "sos_state", "state": "simulated_112" } }
+  ]
+}

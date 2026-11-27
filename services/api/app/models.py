@@ -1,0 +1,211 @@
+"""Pydantic copy of the API contract (PRD section 9).
+
+Deepak mirrors this in apps/web/lib/contract.ts. Change event or field names only after
+agreeing in chat, then update the PRD first.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+ProviderState = Literal["ok", "key_not_set", "error"]  # "ok" = key present (not verified)
+Codec = Literal["wav", "mp3"]
+Voice = Literal["cloned", "neutral"]
+
+
+# --- REST ----------------------------------------------------------------
+class Providers(BaseModel):
+    sarvam: ProviderState
+    wispr: ProviderState
+    telegram: ProviderState
+    speaker_model: Literal["loaded", "fallback"]
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"] = "ok"
+    alerts_mode: Literal["mock", "telegram"]
+    stt_provider: Literal["sarvam", "wispr", "wispr_then_sarvam"]
+    providers: Providers
+
+
+class EnrollResponse(BaseModel):
+    voiceprint: str | None = None
+    voice_id: str | None = None
+    cloning: Literal["ok", "unavailable"] = "unavailable"
+
+
+class PhrasesResponse(BaseModel):
+    accepted: bool
+    wake_text: str | None = None
+    safe_text: str | None = None
+    reason: Literal["too_short", "too_similar", "not_consistent"] | None = None
+
+
+class WakeCheckRequest(BaseModel):
+    audio_b64: str
+    wake_text: str
+    voiceprint: str | None = None
+
+
+class WakeCheckResponse(BaseModel):
+    matched: bool
+    similarity: float | None = None
+    text_score: int
+
+
+class Contact(BaseModel):
+    label: str
+
+
+class LatLng(BaseModel):
+    lat: float
+    lng: float
+
+
+class RideStartRequest(BaseModel):
+    language: Literal["hi-IN", "en-IN", "kn-IN"] = "hi-IN"
+    contacts: list[Contact] = Field(default_factory=list)
+    wake_text: str
+    safe_text: str
+    voiceprint: str | None = None
+    voice_id: str | None = None
+    plate: str
+    origin: LatLng
+    driver_language: Literal["kn-IN"] = "kn-IN"
+
+
+class Announcement(BaseModel):
+    audio_b64: str
+    codec: Codec
+    voice: Voice = "neutral"
+    label: str = "Hera"
+
+
+class RideStartResponse(BaseModel):
+    ride_id: str
+    ws_url: str
+    announcement: Announcement | None = None
+
+
+class RideEndRequest(BaseModel):
+    ride_id: str
+
+
+class AlertSummary(BaseModel):
+    ts: float
+    kind: str
+    detail: str
+
+
+class RideEndResponse(BaseModel):
+    fare_locked: int | None = None
+    duration_s: int
+    alerts: list[AlertSummary] = Field(default_factory=list)
+
+
+class ComplaintRequest(BaseModel):
+    ride_id: str
+    text: str
+
+
+class ComplaintResponse(BaseModel):
+    kannada: str
+    english: str
+
+
+# --- WebSocket: client -> server ----------------------------------------
+class UtteranceEvent(BaseModel):
+    type: Literal["utterance"] = "utterance"
+    seq: int
+    ts: float
+    source: Literal["vad", "hold"] = "vad"
+    audio_b64: str  # 16 kHz mono 16-bit WAV
+
+
+class LocationEvent(BaseModel):
+    type: Literal["location"] = "location"
+    lat: float
+    lng: float
+    ts: float
+
+
+class SimulateEvent(BaseModel):
+    type: Literal["simulate"] = "simulate"
+    kind: Literal["detour", "long_stop"]
+
+
+class PingEvent(BaseModel):
+    type: Literal["ping"] = "ping"
+
+
+# --- WebSocket: server -> client ----------------------------------------
+class TranscriptEvent(BaseModel):
+    type: Literal["transcript"] = "transcript"
+    id: str
+    speaker: Literal["you", "driver", "unknown"]
+    text: str
+    translation: str | None = None
+    lang: str
+    ts: float
+
+
+class PlayAudioEvent(BaseModel):
+    type: Literal["play_audio"] = "play_audio"
+    id: str
+    audio_b64: str
+    codec: Codec
+    voice: Voice
+    label: str = "Translated · AI voice"
+    target: Literal["speaker", "earphone"] = "speaker"
+
+
+class FareEvent(BaseModel):
+    type: Literal["fare"] = "fare"
+    state: Literal["quoted", "locked", "disputed"]
+    meter: int
+    quoted: int | None = None
+
+
+class RouteAlertEvent(BaseModel):
+    type: Literal["route_alert"] = "route_alert"
+    kind: Literal["detour", "long_stop"]
+    state: Literal["asking", "ok", "escalating"]
+
+
+class AskUserEvent(BaseModel):
+    type: Literal["ask_user"] = "ask_user"
+    id: str
+    prompt_text: str
+    audio_b64: str | None = None
+    codec: Codec | None = None
+
+
+class Chip(BaseModel):
+    label: str
+    kannada_audio_b64: str | None = None
+    codec: Codec | None = None
+
+
+class ChipsEvent(BaseModel):
+    type: Literal["chips"] = "chips"
+    items: list[Chip]
+
+
+class SosStateEvent(BaseModel):
+    """Log only. The frontend must NEVER render this on the Ride screen."""
+
+    type: Literal["sos_state"] = "sos_state"
+    state: Literal["armed", "alerting", "countdown", "simulated_112", "cancelled"]
+
+
+class StatusEvent(BaseModel):
+    type: Literal["status"] = "status"
+    providers: dict[str, str]
+
+
+class ErrorEvent(BaseModel):
+    type: Literal["error"] = "error"
+    code: str
+    message: str

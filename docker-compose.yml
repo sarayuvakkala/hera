@@ -1,0 +1,28 @@
+# One command: docker compose up
+# Works with no .env and no keys: missing keys show "key not set" and the Demo ride still plays.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      WISPR_API_KEY: ${WISPR_API_KEY:-}
+      STT_PROVIDER: ${STT_PROVIDER:-sarvam}
+      ALERTS_MODE: ${ALERTS_MODE:-mock}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_FAMILY_CHAT_IDS: ${TELEGRAM_FAMILY_CHAT_IDS:-}
+      TELEGRAM_DISPATCH_CHAT_ID: ${TELEGRAM_DISPATCH_CHAT_ID:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
