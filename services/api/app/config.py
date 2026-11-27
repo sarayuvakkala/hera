@@ -46,7 +46,16 @@ SUPPORTED_LANGUAGES = ("hi-IN", "en-IN", "kn-IN")
 STT_PROVIDERS = ("sarvam", "wispr", "wispr_then_sarvam")
 ALERTS_MODES = ("mock", "telegram")
 
-_DEFAULT_DEMO_DIR = Path(__file__).resolve().parents[3] / "demo"
+def _default_demo_dir() -> Path:
+    """Find the demo folder: next to the repo root locally, or /demo in Docker (DEMO_DIR overrides)."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "demo").is_dir():
+            return parent / "demo"
+    return here.parent / "demo"
+
+
+_DEFAULT_DEMO_DIR = _default_demo_dir()
 
 
 def _csv(value: str) -> tuple[str, ...]:

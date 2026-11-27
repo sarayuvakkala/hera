@@ -55,6 +55,13 @@ def test_demo_ride_works_without_keys(client):
     assert len(body["events"]) > 0
 
 
+def test_default_demo_dir_never_crashes_on_shallow_paths():
+    # In Docker the code lives at /app/app, with no deep parent folders.
+    from app.config import _default_demo_dir
+
+    assert _default_demo_dir().name == "demo"
+
+
 def test_unbuilt_endpoints_say_not_implemented(client):
     assert client.post("/ride/start").status_code == 501
 
