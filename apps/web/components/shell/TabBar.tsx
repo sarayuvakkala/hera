@@ -23,7 +23,7 @@ export function TabBar() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main" className="border-t border-line/70 bg-ink-2/95 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+    <nav aria-label="Main" className="relative border-t border-peach/10 bg-wine/55 px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
       <ul className="grid grid-cols-4 gap-1">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = href === "/app" ? pathname === "/app" : pathname.startsWith(href);
@@ -33,15 +33,15 @@ export function TabBar() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "press relative flex flex-col items-center gap-1 rounded-control px-1 py-2 text-[0.8rem] font-bold",
-                  active ? "text-rose-ink" : "text-mute hover:text-paper",
+                  "press relative flex flex-col items-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[0.78rem] font-bold",
+                  active ? "text-wine" : "text-peach/65 hover:text-peach",
                 )}
               >
                 {active && (
                   <motion.span
                     layoutId="tab-pill"
                     transition={springGlide}
-                    className="absolute inset-0 rounded-control bg-rose"
+                    className="absolute inset-0 rounded-[18px] bg-peach shadow-[0_8px_24px_-10px_rgba(254,229,202,0.6)]"
                     aria-hidden
                   />
                 )}

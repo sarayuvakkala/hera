@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Clock3, Gauge, MapPinned, ShieldAlert } from "lucide-react";
+import { ArrowRight, Clock3, Gauge, MapPinned, ScrollText, ShieldAlert } from "lucide-react";
 import { useAlertLog, useRide } from "@/lib/ride/RideProvider";
 import { rideDurationSeconds } from "@/lib/ride/store";
 import { formatDuration, formatPlate } from "@/lib/format";
@@ -28,50 +28,61 @@ export default function SummaryPage() {
     : SAMPLE;
 
   const stats = [
-    { icon: Gauge, label: "Fare", value: data.fare !== null ? `₹${data.fare}` : "Not locked" },
-    { icon: Clock3, label: "Time", value: formatDuration(data.durationS) },
-    { icon: ShieldAlert, label: "Alerts", value: String(data.alerts) },
+    { icon: Gauge, label: "Fare", value: data.fare !== null ? `₹${data.fare}` : "Meter", tone: "text-teal" },
+    { icon: Clock3, label: "Time", value: formatDuration(data.durationS), tone: "text-salmon" },
+    { icon: ShieldAlert, label: "Alerts", value: String(data.alerts), tone: "text-mustard" },
   ];
 
   return (
-    <motion.div className="px-5 pt-7 pb-10" initial="hidden" animate="show" variants={{ show: { transition: stagger(0.07) } }}>
-      <motion.p variants={popItem} className="text-[0.85rem] font-bold tracking-wide text-mute uppercase">
+    <motion.div
+      className="flex min-h-0 flex-1 flex-col px-5 pt-5 pb-4"
+      initial="hidden"
+      animate="show"
+      variants={{ show: { transition: stagger(0.07) } }}
+    >
+      <motion.p variants={popItem} className="w-fit rounded-full bg-peach/10 px-3 py-1 text-[0.78rem] font-bold tracking-wide text-peach uppercase ring-1 ring-peach/20">
         {data.sample ? "Sample ride" : "Ride ended"}
       </motion.p>
-      <motion.h1 variants={popItem} className="mt-1 text-[2rem] font-extrabold">
-        {data.sample ? "Your last ride shows up here" : "You've arrived"}
+      <motion.h1 variants={popItem} className="mt-3 font-display text-[clamp(1.8rem,8vw,2.2rem)] leading-[1.05] font-extrabold text-peach">
+        {data.sample ? "Your last ride lands here" : "You've arrived"}
       </motion.h1>
-      <motion.p variants={popItem} className="mt-1 flex items-center gap-1.5 text-paper-2">
-        <MapPinned aria-hidden className="size-4 text-leaf" /> Auto {formatPlate(data.plate)} to Indiranagar Metro
+      <motion.p variants={popItem} className="mt-1.5 flex items-center gap-1.5 text-[0.92rem] text-peach/75">
+        <MapPinned aria-hidden className="size-4 shrink-0 text-teal" /> Auto {formatPlate(data.plate)} · Indiranagar Metro
       </motion.p>
 
-      <motion.div variants={popItem} className="mt-7 rounded-surface bg-rose p-6 text-rose-ink">
-        <p className="text-[0.9rem] font-bold uppercase">Pay the driver</p>
-        <motion.p initial={{ scale: 0.6, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...springPop, delay: 0.25 }} className="mt-1 origin-left font-display text-[4rem] leading-none font-extrabold tabular-nums">
+      <motion.div variants={popItem} className="relative mt-[clamp(0.75rem,3dvh,1.5rem)] overflow-hidden rounded-[28px] bg-peach p-5 text-crimson shadow-[0_24px_60px_-24px_rgba(254,229,202,0.45)]">
+        <div aria-hidden className="absolute -top-10 -right-8 size-36 rounded-full bg-salmon/60 blur-2xl" />
+        <p className="relative text-[0.82rem] font-bold tracking-wide uppercase">Pay the driver</p>
+        <motion.p
+          initial={{ scale: 0.6, rotate: -6 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ ...springPop, delay: 0.25 }}
+          className="relative mt-1 origin-left font-display text-[clamp(3rem,14vw,4rem)] leading-none font-extrabold tabular-nums"
+        >
           {data.fare !== null ? `₹${data.fare}` : "Meter"}
         </motion.p>
-        <p lang="kn" className="mt-3 text-[1.05rem] font-semibold">
+        <p lang="kn" className="relative mt-2 text-[1rem] font-semibold text-wine/80">
           {data.fare !== null ? `ಒಪ್ಪಿದ ದರ ₹${data.fare}` : "ಮೀಟರ್ ದರ"}
         </p>
       </motion.div>
 
-      <motion.dl variants={popItem} className="mt-4 grid grid-cols-3 gap-2">
-        {stats.map(({ icon: Icon, label, value }) => (
-          <div key={label} className="rounded-control bg-ink-3 p-3 ring-1 ring-line">
-            <dt className="flex items-center gap-1 text-[0.8rem] font-bold text-mute">
-              <Icon aria-hidden className="size-3.5" /> {label}
+      <motion.dl variants={popItem} className="mt-3 grid grid-cols-3 gap-2">
+        {stats.map(({ icon: Icon, label, value, tone }) => (
+          <div key={label} className="rounded-[20px] bg-peach/10 p-3 ring-1 ring-peach/15 backdrop-blur">
+            <dt className="flex items-center gap-1 text-[0.78rem] font-bold text-peach/70">
+              <Icon aria-hidden className={`size-3.5 ${tone}`} /> {label}
             </dt>
-            <dd className="mt-1 font-display text-[1.25rem] font-bold tabular-nums">{value}</dd>
+            <dd className="mt-1 font-display text-[1.2rem] font-bold text-cream tabular-nums">{value}</dd>
           </div>
         ))}
       </motion.dl>
 
-      <motion.div variants={popItem} className="mt-8 flex flex-col gap-3">
-        <Link href="/app/alerts" className="press rounded-control bg-ink-3 py-3.5 text-center font-bold ring-1 ring-line">
-          See the alert log
+      <motion.div variants={popItem} className="mt-auto flex flex-col gap-2 pt-4">
+        <Link href="/app" className="press flex items-center justify-center gap-2 rounded-full bg-peach py-3.5 text-[1.05rem] font-extrabold text-crimson">
+          New ride <ArrowRight aria-hidden className="size-5" />
         </Link>
-        <Link href="/app" className="press rounded-control py-3 text-center font-bold text-mute hover:text-paper">
-          Back to start
+        <Link href="/app/alerts" className="press flex items-center justify-center gap-2 rounded-full bg-peach/10 py-3 font-bold text-peach ring-1 ring-peach/25">
+          <ScrollText aria-hidden className="size-4" /> See the alert log
         </Link>
       </motion.div>
     </motion.div>

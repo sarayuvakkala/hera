@@ -32,24 +32,24 @@ export function TranscriptBubble({ item }: { item: TranscriptItem }) {
       transition={springSoft}
       className={cn("flex flex-col gap-1.5", mine ? "items-end" : "items-start")}
     >
-      <span className={cn("px-1 text-[0.8rem] font-bold tracking-wide uppercase", mine ? "text-rose" : "text-blush")}>{who}</span>
+      <span className={cn("px-1 text-[0.72rem] font-bold tracking-wide uppercase", mine ? "text-coral" : "text-teal")}>{who}</span>
       <div
         className={cn(
-          "max-w-[88%] px-4 py-3",
+          "max-w-[88%] px-3.5 py-2.5 backdrop-blur",
           mine
-            ? "rounded-[20px] rounded-br-[6px] bg-rose/14 ring-1 ring-rose/35"
-            : "rounded-[20px] rounded-bl-[6px] bg-ink-3 ring-1 ring-line",
+            ? "rounded-[20px] rounded-br-[6px] bg-coral/20 ring-1 ring-coral/45"
+            : "rounded-[20px] rounded-bl-[6px] bg-peach/10 ring-1 ring-peach/20",
         )}
       >
-        <p lang={langAttr(item.lang)} className="text-[1.2rem] leading-snug font-semibold">
+        <p lang={langAttr(item.lang)} className="text-[1.1rem] leading-snug font-semibold text-cream">
           {item.text}
         </p>
         {item.translation && (
-          <div className="mt-2 border-t border-paper/10 pt-2">
-            <p lang={translationLang(item)} className="text-[1rem] leading-snug text-paper-2">
+          <div className="mt-1.5 border-t border-peach/15 pt-1.5">
+            <p lang={translationLang(item)} className="text-[0.95rem] leading-snug text-peach/85">
               {item.translation}
             </p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-[0.78rem] font-bold text-mute">
+            <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] font-bold text-peach/55">
               <AudioLines aria-hidden className="size-3.5" strokeWidth={2} />
               {item.audioLabel ?? "Translated · AI voice"}
               {item.voice && <span className="font-normal">({item.voice === "cloned" ? "their voice" : "Hera voice"})</span>}

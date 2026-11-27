@@ -12,6 +12,7 @@ import { Logo } from "@/components/brand/Logo";
 import { StatusBanner } from "./StatusBanner";
 import { TabBar } from "./TabBar";
 import { PhoneStage } from "./PhoneStage";
+import { VividBackdrop } from "@/components/brand/VividBackdrop";
 
 /**
  * The app frame:
@@ -36,11 +37,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
 
                 <div
-                  className="relative flex h-dvh w-full flex-col overflow-hidden bg-ink md:h-[min(880px,calc(100dvh-4rem))] md:w-[430px] md:shrink-0 md:rounded-phone md:border-[10px] md:border-[#14040a] md:shadow-[0_60px_140px_-30px_rgba(31,7,16,0.95),0_0_0_1px_rgba(254,229,202,0.25),0_0_90px_-20px_rgba(255,100,100,0.55)]"
+                  className="relative isolate flex h-dvh w-full flex-col overflow-hidden bg-wine text-cream md:h-[min(880px,calc(100dvh-4rem))] md:w-[430px] md:shrink-0 md:rounded-phone md:border-[10px] md:border-[#14040a] md:shadow-[0_60px_140px_-30px_rgba(31,7,16,0.95),0_0_0_1px_rgba(254,229,202,0.25),0_0_90px_-20px_rgba(255,100,100,0.55)]"
                   data-app-frame
                 >
+                  <VividBackdrop tone="app" />
                   <StatusBanner />
-                  <main id="main" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-none">
+                  <main id="main" className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-none">
                     {children}
                   </main>
                   <TabBar />

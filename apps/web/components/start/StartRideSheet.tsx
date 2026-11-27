@@ -83,7 +83,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
               {scan ? (
                 <PlateScanner onPlate={accept} />
               ) : (
-                <button type="button" onClick={() => setScan(true)} className="press flex items-center justify-center gap-2 rounded-control bg-ink-3 py-3 font-bold ring-1 ring-line">
+                <button type="button" onClick={() => setScan(true)} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3 font-bold ring-1 ring-peach/20">
                   <ScanLine aria-hidden className="size-5" /> Scan the QR card
                 </button>
               )}
@@ -94,7 +94,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                 }}
               >
                 <label className="block">
-                  <span className="text-[0.9rem] font-bold text-mute">Or type / dictate the number plate</span>
+                  <span className="text-[0.9rem] font-bold text-peach/65">Or type / dictate the number plate</span>
                   <input
                     value={typed}
                     onChange={(e) => setTyped(e.target.value)}
@@ -102,10 +102,10 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                     placeholder="KA 05 AB 1234"
                     autoCapitalize="characters"
                     autoComplete="off"
-                    className="mt-1.5 w-full rounded-control bg-ink-3 px-4 py-3.5 font-display text-[1.4rem] font-bold tracking-wide uppercase ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-rose focus:outline-none"
+                    className="mt-1.5 w-full rounded-[18px] bg-peach/10 px-4 py-3.5 font-display text-[1.4rem] font-bold tracking-wide uppercase ring-1 ring-peach/20 placeholder:text-peach/40 focus:ring-2 focus:ring-coral focus:outline-none"
                   />
                 </label>
-                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-control bg-rose py-3.5 font-extrabold text-rose-ink disabled:bg-ink-3 disabled:text-faint">
+                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-[18px] bg-peach py-3.5 font-extrabold text-coral-ink disabled:bg-peach/15 disabled:text-peach/40">
                   Use this number
                 </button>
               </form>
@@ -114,19 +114,19 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
 
           {phase === "confirm" && plate && (
             <div className="text-center">
-              <p className="text-mute">Hera reads it back:</p>
+              <p className="text-peach/65">Hera reads it back:</p>
               <motion.p initial={{ scale: 0.7 }} animate={{ scale: 1 }} transition={springPop} className="mt-2 font-display text-[2.4rem] font-extrabold tracking-wide">
                 {formatPlate(plate)}
               </motion.p>
               <p lang="hi" className="mt-1 text-lead">
                 सही है?
               </p>
-              {!profile && <p className="mt-4 text-[0.95rem] text-signal">Finish Setup first so Hera knows your voice and your family.</p>}
+              {!profile && <p className="mt-4 text-[0.95rem] text-mustard">Finish Setup first so Hera knows your voice and your family.</p>}
               <div className="mt-6 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setPhase("plate")} className="press flex items-center justify-center gap-2 rounded-control bg-ink-3 py-3.5 font-bold ring-1 ring-line">
+                <button type="button" onClick={() => setPhase("plate")} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3.5 font-bold ring-1 ring-peach/20">
                   <Pencil aria-hidden className="size-4" /> Change
                 </button>
-                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-control bg-rose py-3.5 font-extrabold text-rose-ink disabled:opacity-40">
+                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-coral-ink disabled:opacity-40">
                   <Check aria-hidden className="size-5" /> Haan, start
                 </button>
               </div>
@@ -134,7 +134,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
           )}
 
           {phase === "starting" && (
-            <p className="flex items-center justify-center gap-2 py-10 font-bold text-paper-2" role="status">
+            <p className="flex items-center justify-center gap-2 py-10 font-bold text-peach/80" role="status">
               <Loader2 aria-hidden className="size-5 animate-spin" /> Sharing your trip…
             </p>
           )}
@@ -142,14 +142,14 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
           {phase === "unavailable" && (
             <div>
               <p className="text-lead font-bold">The live ride isn&apos;t available yet</p>
-              <p className="mt-1 text-paper-2">It needs the Hera server running with voice AI keys. The demo ride shows the whole flow without them.</p>
+              <p className="mt-1 text-peach/80">It needs the Hera server running with voice AI keys. The demo ride shows the whole flow without them.</p>
               <button
                 type="button"
                 onClick={() => {
                   close();
                   void engine.demo.start();
                 }}
-                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-control bg-rose py-3.5 font-extrabold text-rose-ink"
+                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-coral-ink"
               >
                 <CirclePlay aria-hidden className="size-5" /> Play the demo ride
               </button>

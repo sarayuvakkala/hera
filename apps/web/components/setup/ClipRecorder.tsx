@@ -53,13 +53,13 @@ export function ClipRecorder({
   };
 
   return (
-    <div className="rounded-surface bg-ink-3 p-5 ring-1 ring-line">
+    <div className="rounded-[24px] bg-peach/10 p-4 ring-1 ring-peach/20 backdrop-blur">
       {prompt && (
-        <p lang={promptLang} className="text-[1.3rem] leading-snug font-semibold">
+        <p lang={promptLang} className="text-[1.12rem] leading-snug font-semibold text-cream">
           {prompt}
         </p>
       )}
-      <div className="mt-4 flex items-center gap-4">
+      <div className="mt-3 flex items-center gap-3.5">
         <motion.button
           type="button"
           onClick={toggle}
@@ -69,25 +69,25 @@ export function ClipRecorder({
           aria-pressed={recording}
           aria-label={recording ? "Stop recording" : "Record"}
           className={cn(
-            "relative grid size-16 shrink-0 place-items-center rounded-full disabled:opacity-40",
-            recording ? "bg-signal text-ink" : "bg-rose text-rose-ink",
+            "relative grid size-14 shrink-0 place-items-center rounded-full disabled:opacity-40",
+            recording ? "bg-mustard text-wine" : "bg-coral text-wine shadow-[0_0_30px_-8px_var(--color-coral)]",
           )}
         >
-          {recording && <span aria-hidden className="absolute inset-0 animate-ripple rounded-full bg-signal" />}
+          {recording && <span aria-hidden className="absolute inset-0 animate-ripple rounded-full bg-mustard" />}
           {recording ? <Square aria-hidden className="relative size-6" fill="currentColor" /> : <Mic aria-hidden className="size-7" strokeWidth={2} />}
         </motion.button>
         <div className="flex-1">
-          <p className="font-bold">{recording ? "Recording… tap to stop" : done ? "All takes recorded" : `Take ${clips.length + 1} of ${takes}`}</p>
+          <p className="font-bold text-cream">{recording ? "Recording… tap to stop" : done ? "All takes recorded" : `Take ${clips.length + 1} of ${takes}`}</p>
           <ol className="mt-2 flex gap-2" aria-label="Takes">
             {Array.from({ length: takes }, (_, i) => (
-              <li key={i} className="relative size-8 rounded-full bg-ink-4 ring-1 ring-line">
+              <li key={i} className="relative size-7 rounded-full bg-peach/10 ring-1 ring-peach/25">
                 <AnimatePresence>
                   {i < clips.length && (
                     <motion.span
                       initial={{ scale: 0 }}
                       animate={{ scale: 1, transition: springPop }}
                       exit={{ scale: 0, transition: exitFast }}
-                      className="absolute inset-0 grid place-items-center rounded-full bg-leaf text-ink"
+                      className="absolute inset-0 grid place-items-center rounded-full bg-teal text-wine"
                     >
                       <Check aria-label={`Take ${i + 1} done`} className="size-4" strokeWidth={3} />
                     </motion.span>
@@ -98,14 +98,14 @@ export function ClipRecorder({
           </ol>
         </div>
         {clips.length > 0 && !recording && (
-          <button type="button" onClick={() => onChange([])} className="press grid size-11 place-items-center rounded-full bg-ink-4 text-mute" aria-label="Record again">
+          <button type="button" onClick={() => onChange([])} className="press grid size-10 place-items-center rounded-full bg-peach/10 text-peach" aria-label="Record again">
             <RotateCcw aria-hidden className="size-5" />
           </button>
         )}
       </div>
-      {!supported && <p className="mt-3 text-[0.9rem] text-signal">Recording needs HTTPS or localhost.</p>}
+      {!supported && <p className="mt-2 text-[0.85rem] text-mustard">Recording needs HTTPS or localhost.</p>}
       {error && (
-        <p role="alert" className="mt-3 text-[0.9rem] text-signal">
+        <p role="alert" className="mt-2 text-[0.85rem] text-mustard">
           {error}
         </p>
       )}

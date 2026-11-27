@@ -43,11 +43,11 @@ export function HoldToTalk({ disabled, label = "Hold to talk" }: { disabled?: bo
       transition={springPop}
       aria-pressed={hold.active}
       className={cn(
-        "relative flex flex-1 touch-none items-center justify-center gap-2 overflow-hidden rounded-control py-3.5 font-bold select-none disabled:opacity-45",
-        hold.active ? "bg-rose text-rose-ink" : "bg-ink-3 ring-1 ring-line",
+        "relative flex min-w-0 flex-1 touch-none items-center justify-center gap-2 overflow-hidden rounded-full py-3 font-bold whitespace-nowrap select-none disabled:opacity-50",
+        hold.active ? "bg-coral text-wine" : "bg-peach/10 text-peach ring-1 ring-peach/25",
       )}
     >
-      {hold.active && <span aria-hidden className="absolute inset-0 animate-ripple rounded-control bg-rose/40" />}
+      {hold.active && <span aria-hidden className="absolute inset-0 animate-ripple rounded-full bg-coral/40" />}
       <Mic aria-hidden className="relative size-5" strokeWidth={2.2} />
       <span className="relative">{hold.active ? "Listening… release to send" : label}</span>
     </motion.button>

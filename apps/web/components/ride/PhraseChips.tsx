@@ -15,7 +15,7 @@ export function PhraseChips({ items }: { items: Chip[] }) {
   if (items.length === 0) return null;
   return (
     <section aria-label="Quick phrases for the driver" className="px-3 pb-2">
-      <p className="px-2 pb-1.5 text-[0.85rem] font-bold text-mute">Hera didn&apos;t catch that. Tap to tell the driver:</p>
+      <p className="px-2 pb-1.5 text-[0.82rem] font-bold text-peach/70">Hera didn&apos;t catch that. Tap to tell the driver:</p>
       <motion.ul className="flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none" initial="hidden" animate="show" variants={{ show: { transition: stagger(0.05) } }}>
         {items.map((chip) => (
           <motion.li key={chip.label} variants={popItem} className="shrink-0">
@@ -24,7 +24,7 @@ export function PhraseChips({ items }: { items: Chip[] }) {
               whileTap={{ scale: 0.88 }}
               transition={springPop}
               onClick={() => playChip(chip)}
-              className="flex items-center gap-1.5 rounded-full bg-paper px-4 py-2.5 font-bold text-ink"
+              className="flex items-center gap-1.5 rounded-full bg-peach px-4 py-2.5 font-bold text-crimson"
             >
               <Volume2 aria-hidden className="size-4" /> {chip.label}
             </motion.button>

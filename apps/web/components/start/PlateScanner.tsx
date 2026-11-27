@@ -56,19 +56,19 @@ export function PlateScanner({ onPlate }: { onPlate: (plate: string) => void }) 
 
   if (state === "failed") {
     return (
-      <div className="flex items-center gap-3 rounded-control bg-ink-3 p-4 text-[0.95rem] text-mute ring-1 ring-line">
+      <div className="flex items-center gap-3 rounded-[18px] bg-peach/10 p-4 text-[0.95rem] text-peach/65 ring-1 ring-peach/20">
         <CameraOff aria-hidden className="size-5 shrink-0" /> Camera not available. Type the number below instead.
       </div>
     );
   }
 
   return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-surface bg-black ring-1 ring-line">
+    <div className="relative aspect-[4/3] overflow-hidden rounded-surface bg-black ring-1 ring-peach/20">
       <video ref={video} className="size-full object-cover" muted playsInline aria-label="Camera preview for the auto's QR card" />
-      <div className="pointer-events-none absolute inset-8 rounded-control border-2 border-rose/80" aria-hidden />
+      <div className="pointer-events-none absolute inset-8 rounded-[18px] border-2 border-coral/80" aria-hidden />
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute inset-x-8 h-0.5 bg-rose shadow-[0_0_12px_var(--color-rose)]"
+        className="pointer-events-none absolute inset-x-8 h-0.5 bg-peach shadow-[0_0_12px_var(--color-rose)]"
         initial={{ top: "15%" }}
         animate={reduce ? { top: "50%" } : { top: ["15%", "85%", "15%"] }}
         transition={{ duration: 2.4, repeat: Infinity, ease: [0.45, 0, 0.55, 1] }}
