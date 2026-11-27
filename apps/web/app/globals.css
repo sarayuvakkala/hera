@@ -160,6 +160,16 @@
     color-scheme: dark light;
     -webkit-text-size-adjust: 100%;
     background: var(--color-ink);
+    /* No visible scrollbars anywhere; scrolling (wheel, touch, keys) still works. */
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+  }
+  * {
+    scrollbar-width: none;
   }
   body {
     background: var(--color-ink);
