@@ -281,6 +281,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     setHolding(false);
     if (!rec) return;
     const turn = await rec.stop();
+    if (modeRef.current !== "live") return; // ride ended while we were encoding
     if (turn) sendTurn(turn, "hold");
     else dispatch({ type: "listen", value: "listening" });
     await vad.current?.start();
