@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { CameraOff, ScanLine } from "lucide-react";
 
 const PLATE_RE = /([A-Z]{2})\s*-?\s*(\d{1,2})\s*-?\s*([A-Z]{0,3})\s*-?\s*(\d{1,4})/;
@@ -20,6 +20,7 @@ export function plateFromText(text: string): string | null {
 export function PlateScanner({ onPlate }: { onPlate: (plate: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<"starting" | "scanning" | "failed">("starting");
+  const reduce = useReducedMotion();
   const onPlateRef = useRef(onPlate);
   useEffect(() => {
     onPlateRef.current = onPlate;
@@ -69,7 +70,7 @@ export function PlateScanner({ onPlate }: { onPlate: (plate: string) => void }) 
         aria-hidden
         className="pointer-events-none absolute inset-x-8 h-0.5 bg-auto shadow-[0_0_12px_var(--color-auto)]"
         initial={{ top: "15%" }}
-        animate={{ top: ["15%", "85%", "15%"] }}
+        animate={reduce ? { top: "50%" } : { top: ["15%", "85%", "15%"] }}
         transition={{ duration: 2.4, repeat: Infinity, ease: [0.45, 0, 0.55, 1] }}
       />
       <p className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-1.5 text-[0.9rem] font-bold text-white">

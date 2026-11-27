@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Languages, Mic, MicOff } from "lucide-react";
 import type { ListenState } from "@/lib/ride/store";
 import { cn } from "@/lib/cn";
@@ -15,6 +15,16 @@ const COPY: Record<ListenState, { label: string; hindi: string }> = {
 
 /** Five bars that bounce while Hera is speaking: a tiny audio visualiser. */
 function Bars() {
+  const reduce = useReducedMotion();
+  if (reduce) {
+    return (
+      <div className="flex h-9 items-center gap-[5px]" aria-hidden>
+        {[14, 26, 32, 22, 12].map((h, i) => (
+          <span key={i} className="w-[5px] rounded-full bg-auto-ink" style={{ height: h }} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex h-9 items-center gap-[5px]" aria-hidden>
       {[0.55, 0.9, 1, 0.75, 0.5].map((peak, i) => (

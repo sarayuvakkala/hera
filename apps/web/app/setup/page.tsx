@@ -151,7 +151,7 @@ function SetupWizard() {
     <div className="flex min-h-full flex-col px-5 pt-6 pb-8">
       <div className="flex items-center gap-3">
         {step > 0 && !result && (
-          <button type="button" onClick={() => go(-1)} className="press grid size-10 place-items-center rounded-full bg-ink-3 ring-1 ring-line" aria-label="Back">
+          <button type="button" onClick={() => go(-1)} className="press grid size-11 place-items-center rounded-full bg-ink-3 ring-1 ring-line" aria-label="Back">
             <ArrowLeft aria-hidden className="size-5" />
           </button>
         )}

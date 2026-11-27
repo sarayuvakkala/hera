@@ -63,7 +63,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-line" aria-hidden />
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lead font-bold">{title}</h2>
-              <button type="button" onClick={onClose} className="press grid size-10 place-items-center rounded-full bg-ink-3" aria-label="Close">
+              <button type="button" onClick={onClose} className="press grid size-11 place-items-center rounded-full bg-ink-3" aria-label="Close">
                 <X aria-hidden className="size-5" />
               </button>
             </div>

@@ -43,7 +43,7 @@ export function DemoDrawer() {
         transition={springPop}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-chip bg-ink-3 px-2.5 py-1.5 text-[0.82rem] font-bold text-paper-2 ring-1 ring-line"
+        className="flex min-h-11 items-center gap-1.5 rounded-control bg-ink-3 px-3 text-[0.88rem] font-bold text-paper-2 ring-1 ring-line"
       >
         <FlaskConical aria-hidden className="size-4" strokeWidth={2} /> Demo
       </motion.button>
