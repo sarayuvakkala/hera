@@ -1,24 +1,28 @@
 import type { LatLng, SimulateKind } from "../contract";
 
 /**
- * Mock route for the demo: MG Road Metro → Indiranagar Metro, Bengaluru.
- * The simulated auto moves along it; "detour" makes it veer north off the route and "long stop"
- * freezes it. In a live ride each position also goes to the server as a `location` event.
+ * Demo route: Koramangala → Indiranagar metro, the same points as the backend's
+ * services/api/app/mock_route.py (about 7 km, so the meter fare is ₹126). Keeping them identical
+ * matters: in a live ride without GPS these simulated positions go to the server, and its route
+ * watcher would flag a detour if they followed a different road.
  */
 export const MOCK_ROUTE: LatLng[] = [
-  { lat: 12.9756, lng: 77.6066 },
-  { lat: 12.9743, lng: 77.6129 },
-  { lat: 12.9729, lng: 77.6174 },
-  { lat: 12.9748, lng: 77.6232 },
-  { lat: 12.9766, lng: 77.6283 },
-  { lat: 12.9781, lng: 77.6331 },
-  { lat: 12.9786, lng: 77.6375 },
-  { lat: 12.9784, lng: 77.6408 },
+  { lat: 12.9352, lng: 77.6245 }, // Koramangala (start)
+  { lat: 12.9352, lng: 77.634 },
+  { lat: 12.953, lng: 77.634 },
+  { lat: 12.953, lng: 77.64 },
+  { lat: 12.953, lng: 77.64278 },
+  { lat: 12.971, lng: 77.64278 },
+  { lat: 12.971, lng: 77.6408 },
+  { lat: 12.9784, lng: 77.6408 }, // Indiranagar metro (end)
 ];
+
+/** Where a ride starts when the phone can't (or may not) say where it is. */
+export const FALLBACK_START = { name: "Koramangala", position: MOCK_ROUTE[0] as LatLng };
 
 export const DESTINATION = { name: "Indiranagar Metro", position: MOCK_ROUTE[MOCK_ROUTE.length - 1] as LatLng };
 
-export type SimMode = "driving" | SimulateKind | "arrived";
+export type SimMode = "driving" | SimulateKind | "arrived" | "live";
 
 export interface SimSnapshot {
   position: LatLng;
@@ -83,6 +87,12 @@ export class RouteSim {
   stop() {
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
+  }
+
+  /** Real GPS: the marker follows the phone instead of the simulation. */
+  follow(position: LatLng) {
+    this.stop();
+    this.set({ position, offRoute: [], mode: "live", progress: this.snap.mode === "live" ? this.snap.progress : 0 });
   }
 
   setMode(mode: SimulateKind | "driving") {

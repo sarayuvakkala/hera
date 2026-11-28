@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CirclePlay, Loader2, Pencil, Share2, UserRoundCog } from "lucide-react";
+import { Check, CirclePlay, Loader2, LocateFixed, Pencil, Share2, UserRoundCog } from "lucide-react";
 import { api } from "@/lib/api";
 import { useEngine } from "@/lib/ride/engine";
 import { useProfile } from "@/lib/profile";
-import { MOCK_ROUTE } from "@/lib/ride/route-sim";
+import { FALLBACK_START } from "@/lib/ride/route-sim";
+import { failureText, locateOnce } from "@/lib/geo";
 import { formatPlate, normalisePlate } from "@/lib/format";
 import { plateFromText } from "@/lib/plate-text";
 import { shareTripText, waShareUrl } from "@/lib/share";
@@ -17,7 +18,7 @@ import { PlateAlternatives } from "./PlateAlternatives";
 import { PlateCamera } from "./PlateCamera";
 
 
-type Phase = "plate" | "confirm" | "starting" | "unavailable" | "resetup";
+type Phase = "plate" | "confirm" | "locating" | "starting" | "unavailable" | "resetup";
 
 /**
  * Wake phrase matched (or "Start ride" tapped) → the number plate by camera, by voice or typed →
@@ -50,6 +51,11 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
 
   const start = async () => {
     if (!plate || !profile) return;
+    // Real start point: the phone asks permission the first time (HTTPS or localhost only).
+    // Declined, unsupported or no fix within 8 s → the demo start point, so the ride still starts.
+    setPhase("locating");
+    const located = await locateOnce();
+    const origin = located.ok ? located.position : FALLBACK_START.position;
     setPhase("starting");
     const res = await api.rideStart({
       language: profile.language,
@@ -62,7 +68,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
       voice_sample: profile.voiceSample ?? null,
       clone_consent: profile.consent,
       plate,
-      origin: MOCK_ROUTE[0] ?? { lat: 12.9756, lng: 77.6066 },
+      origin,
       driver_language: "kn-IN",
     });
     if (!res.ok) {
@@ -72,7 +78,15 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
       return;
     }
     close();
-    await engine.startLive({ rideId: res.data.ride_id, wsUrl: res.data.ws_url, plate, announcement: res.data.announcement });
+    await engine.startLive({
+      rideId: res.data.ride_id,
+      wsUrl: res.data.ws_url,
+      plate,
+      announcement: res.data.announcement,
+      origin,
+      gps: located.ok,
+      fallbackReason: located.ok ? undefined : failureText(located.reason),
+    });
   };
 
   const typedPlate = plateFromText(typed) ?? (normalisePlate(typed).length >= 6 ? normalisePlate(typed) : null);
@@ -147,6 +161,17 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                   <Check aria-hidden className="size-5" /> Haan, start
                 </button>
               </div>
+            </div>
+          )}
+
+          {phase === "locating" && (
+            <div className="py-8 text-center" role="status">
+              <p className="flex items-center justify-center gap-2 font-bold text-peach/90">
+                <LocateFixed aria-hidden className="size-5 animate-pulse text-teal" /> Finding where you are…
+              </p>
+              <p className="mx-auto mt-2 max-w-[30ch] text-[0.9rem] text-peach/65">
+                Allow location so the fare is measured from here. If you don&apos;t, Hera starts from {FALLBACK_START.name}.
+              </p>
             </div>
           )}
 
