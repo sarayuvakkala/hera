@@ -121,3 +121,11 @@ async def test_a_found_place_without_a_road_line_just_means_no_detour_watch():
     await ride.handle_utterance(UtteranceEvent(seq=1, ts=1000.0, source="hold", audio_b64=base64.b64encode(b"clip").decode()))
     assert ride.trip is not None
     assert await drive(ride, [offset_point(DELHI, north_m=5000)] * 12, start=2000.0) == []
+
+
+async def test_when_she_says_the_place_was_wrong_the_old_road_is_forgotten():
+    ride = await ride_from(DELHI, places=NoPlaces())
+    ride._watcher.set_route(Polyline(road(DELHI)))
+    ride._forget_destination()
+    off_road = [offset_point(DELHI, east_m=800, north_m=900) for _ in range(10)]
+    assert await drive(ride, off_road) == []  # no road to be off until the right place is known

@@ -58,7 +58,7 @@ def test_the_name_read_back_is_short():
 
 # --- the two requests --------------------------------------------------------------------------------------------
 def finder(handler) -> OpenStreetMapPlaces:
-    return OpenStreetMapPlaces(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    return OpenStreetMapPlaces(httpx.AsyncClient(transport=httpx.MockTransport(handler)), min_interval=0)
 
 
 def osm(places=None, metres=6800.0, calls=None):
@@ -213,3 +213,22 @@ async def test_the_road_line_comes_back_with_the_distance_for_the_route_watch():
 async def test_a_missing_road_line_is_an_empty_route_not_an_error():
     trip = await finder(osm({"cubbon park": ("Cubbon Park", 12.97, 77.59)})).trip(["Cubbon Park"], ORIGIN)
     assert trip is not None and trip.route == ()
+
+
+async def test_searches_are_spaced_out_for_the_public_server():
+    import asyncio
+    import time
+
+    places = OpenStreetMapPlaces(httpx.AsyncClient(transport=httpx.MockTransport(osm({}))), min_interval=0.15)
+    started = time.monotonic()
+    await asyncio.gather(places.find("a", ORIGIN), places.find("b", ORIGIN), places.find("c", ORIGIN))  # three rides at once
+    assert time.monotonic() - started >= 0.28  # the second waited 0.15 s, the third another 0.15 s
+
+
+@pytest.mark.parametrize("said, place", [
+    ("No, I want to go to Cubbon Park", "cubbon park"),
+    ("Nahin, Indiranagar metro jaana hai", "indiranagar metro station"),
+    ("Sorry, I meant Church Street", "church street"),
+])
+def test_a_correction_in_front_of_the_place_is_not_part_of_the_name(said, place):
+    assert place_queries(said)[0] == place

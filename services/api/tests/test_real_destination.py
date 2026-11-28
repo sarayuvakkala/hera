@@ -243,3 +243,80 @@ async def test_a_question_is_translated_as_said_and_the_map_is_not_used():
     h = await ride_with(places)
     await h.say("भैया, कितना time लगेगा पहुँचने के लिए?")
     assert places.asked == [] and not any(t.startswith("I need to go to") for t, _, _ in h.speech.translations)
+
+
+# --- a wrong place can be corrected until the fare is locked ----------------------------------------------------------
+SECOND = "कब्बन पार्क जाना है"
+
+
+class TwoPlacesSpeech(EnglishSpeech):
+    async def translate(self, text, source_lang, target_lang):
+        if target_lang == "en-IN" and text == SECOND:
+            self.translations.append((text, source_lang, target_lang))
+            return Translation(text, source_lang, target_lang, "I want to go to Cubbon Park", "machine")
+        return await super().translate(text, source_lang, target_lang)
+
+
+async def quoted_for_the_first_place():
+    h = await started()
+    h.speech = h.ride.speech = TwoPlacesSpeech()
+    h.ride.places = FakePlaces(trip(3.4, "Forum Mall"), trip(9.7, "Cubbon Park"))
+    await h.say(SAID)
+    assert h.ride.fare.stage == "quoted" and h.ride.trip.destination == "Forum Mall"
+    return h
+
+
+async def test_she_says_no_to_a_quote_for_a_place_from_the_map_and_is_asked_for_the_place_again():
+    h = await quoted_for_the_first_place()
+    events = await h.say("नहीं", HI)
+    assert h.ride.fare.stage == "none" and h.ride.trip is None
+    assert "fare_confirm" not in h.ride._pending
+    assert (SYSTEM_LINES["destination_again"]["hi-IN"], HI) in h.speech.spoken
+    assert all(e["type"] != "fare" for e in events)  # nothing is locked or quoted
+    # ... and the place she says next gets its own quote
+    second = await h.say(SECOND)
+    assert fare_of(second)["meter"] == meter_fare(9.7) == 175
+    assert "Cubbon Park" in prompt_of(second) and h.ride.trip.destination == "Cubbon Park"
+
+
+async def test_naming_another_place_instead_is_a_correction_too():
+    h = await quoted_for_the_first_place()
+    events = await h.say(SECOND)
+    assert fare_of(events)["meter"] == 175 and "Cubbon Park" in prompt_of(events)
+    assert h.ride.fare.stage == "quoted" and h.ride._pending["fare_confirm"].confirmed == set()
+    assert "ನಾನು Cubbon Parkಗೆ ಹೋಗಬೇಕು." in driver_hears(h)  # the driver hears the new place, then the new fare
+
+
+async def test_a_no_from_the_driver_does_not_throw_the_place_away():
+    h = await quoted_for_the_first_place()
+    await h.say("ಇಲ್ಲ", KN)
+    assert h.ride.fare.stage == "quoted" and h.ride.trip.destination == "Forum Mall"
+
+
+async def test_once_the_fare_is_locked_the_place_cannot_be_changed():
+    h = await quoted_for_the_first_place()
+    await h.say("हाँ", HI)
+    await h.say("ಹೌದು", KN)
+    assert h.ride.fare.stage == "locked"
+    events = await h.say(SECOND)
+    assert all(e["type"] != "fare" for e in events) and h.ride.trip.destination == "Forum Mall"
+    await h.say("नहीं", HI)
+    assert h.ride.fare.stage == "locked"
+
+
+async def test_a_no_to_the_demo_route_quote_works_as_before():
+    h = await started()
+    await h.say(SAID)
+    assert h.ride.trip is None and h.ride.fare.stage == "quoted"
+    await h.say("नहीं", HI)
+    assert h.ride.fare.stage == "quoted"  # nothing to look up again: she just has not agreed yet
+
+
+async def test_a_place_not_found_during_a_correction_asks_again_and_keeps_nothing_old():
+    h = await started()
+    h.speech = h.ride.speech = TwoPlacesSpeech()
+    h.ride.places = FakePlaces(trip(3.4, "Forum Mall"), None)
+    await h.say(SAID)
+    events = await h.say(SECOND)
+    assert h.ride.fare.stage == "none" and h.ride.trip is None
+    assert all(e["type"] != "fare" for e in events)

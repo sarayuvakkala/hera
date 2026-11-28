@@ -233,6 +233,14 @@ class RouteWatcher:
         self.arrived = False
         self.last_off_route_m = None
 
+    def clear_route(self) -> None:
+        """She said the place was wrong: no route to compare with until she names the right one."""
+        self._route = None
+        self._is_off = False
+        self._fired.discard("detour")
+        self.arrived = False
+        self.last_off_route_m = None
+
     def snooze(self, now: float, seconds: float | None = None) -> None:
         """She said she's OK: stay quiet, then count again from the end of the quiet period."""
         self._snooze_until = now + (self._cooldown_seconds if seconds is None else seconds)

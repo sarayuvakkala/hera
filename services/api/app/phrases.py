@@ -203,6 +203,11 @@ SYSTEM_LINES: dict[str, dict[str, str]] = {
         "hi-IN": "मुझे यह जगह नहीं मिली। कृपया जगह का नाम फिर से बताइए।",
         "en-IN": "I could not find that place. Please say the place name again.",
     },
+    # Said when she answers "no" to a fare quoted for a place found on the map: the place was probably wrong.
+    "destination_again": {
+        "hi-IN": "ठीक है। कृपया जगह का नाम फिर से बताइए।",
+        "en-IN": "Okay. Please say the place name again.",
+    },
     "route_check_driver": {
         "kn-IN": "ದಾರಿ ಬದಲಾಗಿದೆ, ದಯವಿಟ್ಟು ಮುಖ್ಯ ರಸ್ತೆಗೆ ಬನ್ನಿ.",
     },

@@ -12,8 +12,10 @@ what she said. If they cannot be reached, the ride falls back to the built-in de
 
 from __future__ import annotations
 
+import asyncio
 import math
 import re
+import time
 from dataclasses import dataclass
 from typing import Protocol, Sequence
 
@@ -33,7 +35,9 @@ _FILLER = frozenset(
     # Hindi, written in English letters
     "mujhe mujhko mera meri hume humein hamein hum main mai hai hain jana jaana jaane jao jaao jaiye jaaiye chalna "
     "chalo chalen chaliye chal le lo lelo lijiye karo kijiye kripya kripaya ko se par mein me ka ki ke toh to ek ab abhi "
-    "pehle phir ji".split()
+    "pehle phir ji "
+    # a correction: "No, Cubbon Park" / "nahin, Cubbon Park chalo"
+    "no nope not nahi nahin haan han yes yeah galat wrong sorry actually wait ruko arre oh mean said meant".split()
 )
 
 
@@ -167,8 +171,17 @@ def short_name(result: dict) -> str:
 
 
 class OpenStreetMapPlaces:
-    def __init__(self, client: httpx.AsyncClient | None = None, *, timeout: float = config.PLACES_TIMEOUT_SECONDS) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient | None = None,
+        *,
+        timeout: float = config.PLACES_TIMEOUT_SECONDS,
+        min_interval: float = config.NOMINATIM_MIN_INTERVAL_SECONDS,
+    ) -> None:
         self._client = client or httpx.AsyncClient(timeout=timeout)
+        self._min_interval = min_interval
+        self._pace_lock = asyncio.Lock()
+        self._last_search = -math.inf
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -185,8 +198,17 @@ class OpenStreetMapPlaces:
         except ValueError as exc:
             raise PlacesUnavailable("not JSON") from exc
 
+    async def _pace(self) -> None:
+        """Nominatim's rule: at most one search a second. One finder serves every ride, so they take turns."""
+        async with self._pace_lock:
+            wait = self._last_search + self._min_interval - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._last_search = time.monotonic()
+
     async def find(self, query: str, origin: Point) -> tuple[str, Point] | None:
         west, north, east, south = search_box(origin)
+        await self._pace()
         found = await self._get(
             config.NOMINATIM_URL,
             {

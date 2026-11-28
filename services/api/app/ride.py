@@ -700,9 +700,21 @@ class Ride:
                     return self._lock_fare(self.fare.meter or 0, None)
                 return []
             if verdict == "no":
+                if voice.speaker == "you" and self.trip is not None:
+                    # She said no to a quote for a place found on the map: most likely the place is wrong.
+                    self._forget_destination()
+                    return await self._say_system("destination_again", self._rider_lang())
                 confirm.confirmed.clear()
                 return []
         return None
+
+    def _forget_destination(self) -> None:
+        """Back to "no destination yet": she can say the place again and get a new fare. Only before the fare is locked."""
+        self.fare = FareState()
+        self.trip = None
+        self._dest_misses = 0
+        self._pending.pop("fare_confirm", None)
+        self._watcher.clear_route()  # no road to be "off" until the right place is known
 
     async def _translate_and_speak(
         self, text: str, heard: Transcript, voice: VoiceResult, event: UtteranceEvent
@@ -716,10 +728,17 @@ class Ride:
         # Her destination is found on the map FIRST. A bare place name ("Forum Mall") is too short for the translator
         # (it once came back as "Forum Mall is open"), so once the place is known the driver hears a whole sentence
         # built around its name instead.
+        # A new place named after a quote for a place from the map (before the fare is locked) is a correction.
+        correcting = self.fare.stage == "quoted" and self.trip is not None
         names_a_place = (
-            from_her and self.fare.stage == "none" and could_be_destination(text) and match_fixed_phrase(text) is None
+            from_her
+            and (self.fare.stage == "none" or correcting)
+            and could_be_destination(text)
+            and match_fixed_phrase(text) is None
         )
         found: Trip | None = None
+        if names_a_place and correcting:
+            self._forget_destination()
         if names_a_place:
             outcome, found = await self._find_trip(text, heard.language)
             if outcome == "missed":  # nothing is said to the driver: she is asked to say the place again
