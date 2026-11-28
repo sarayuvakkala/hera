@@ -12,6 +12,7 @@ import { shareTripText, waShareUrl } from "@/lib/share";
 import { exitFast, springPop, springSoft } from "@/lib/motion";
 import { Sheet } from "@/components/ui/Sheet";
 import { PlateAlternatives } from "./PlateAlternatives";
+import { PlateCamera } from "./PlateCamera";
 import { PlateScanner, plateFromText } from "./PlateScanner";
 
 type Phase = "plate" | "confirm" | "starting" | "unavailable";
@@ -25,6 +26,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
   const { profile } = useProfile();
   const [phase, setPhase] = useState<Phase>("plate");
   const [scan, setScan] = useState(true);
+  const [shoot, setShoot] = useState(false); // the in-app plate camera
   const [typed, setTyped] = useState("");
   const [plate, setPlate] = useState<string | null>(null);
 
@@ -34,6 +36,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
     window.setTimeout(() => {
       setPhase("plate");
       setScan(true);
+      setShoot(false);
       setTyped("");
       setPlate(null);
     }, 300);
@@ -41,6 +44,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
 
   const accept = (p: string) => {
     setPlate(p);
+    setShoot(false); // the camera is already off; do not reopen it when she comes back to change the number
     setScan(false);
     setPhase("confirm");
   };
@@ -84,14 +88,26 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
         >
           {phase === "plate" && (
             <div className="grid gap-4">
-              {scan ? (
+              {shoot ? (
+                <PlateCamera onPlate={accept} onClose={() => setShoot(false)} />
+              ) : scan ? (
                 <PlateScanner onPlate={accept} />
               ) : (
                 <button type="button" onClick={() => setScan(true)} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3 font-bold ring-1 ring-peach/20">
                   <ScanLine aria-hidden className="size-5" /> Scan the QR card
                 </button>
               )}
-              <PlateAlternatives onPlate={accept} onBusy={() => setScan(false)} />
+              <PlateAlternatives
+                onPlate={accept}
+                onCamera={() => {
+                  setScan(false);
+                  setShoot(true);
+                }}
+                onBusy={() => {
+                  setScan(false);
+                  setShoot(false);
+                }}
+              />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

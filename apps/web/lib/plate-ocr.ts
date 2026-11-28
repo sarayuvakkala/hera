@@ -1,7 +1,7 @@
 /**
- * Reading a number plate from a photo, on her own phone: nothing is uploaded and nothing is kept.
+ * Reading a number plate from the live camera, on her own phone: nothing is uploaded, saved or kept.
  *
- *   readPlateFromImage(photo)  -> "KA05AB1234" | null     (tesseract.js, bundled; works with no internet)
+ *   createPlateReader()        -> reads camera frames (tesseract.js, bundled; works with no internet)
  *   plateFromOcrText(text)     -> "KA05AB1234" | null     (pure: tidies what the reader returned)
  *
  * OCR confuses look-alike characters (O and 0, I and 1, B and 8, S and 5 ...). An Indian plate has a fixed
@@ -81,7 +81,7 @@ export function plateFromOcrText(text: string): string | null {
   return best?.plate ?? null;
 }
 
-// --- the photo -> text part (needs a browser; not unit-tested) -------------------------------------------------
+// --- the camera frame -> text part (needs a browser; not unit-tested) -------------------------------------------------
 
 const MAX_SIDE = 1600;
 
@@ -126,37 +126,59 @@ function prepare(source: CanvasImageSource, w: number, h: number, crop: boolean,
   return canvas;
 }
 
-/** Read the plate in a photo. Returns null when no plate-shaped number was found. Never throws. */
-export async function readPlateFromImage(photo: Blob): Promise<string | null> {
-  let worker: Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>> | null = null;
+/** What the camera view uses: read one frame after another with one engine, then close it. */
+export interface PlateReader {
+  /** The plate in this frame, or null. Never throws. The frame is only looked at: it is not copied or kept. */
+  read(frame: HTMLCanvasElement | HTMLVideoElement): Promise<string | null>;
+  close(): Promise<void>;
+}
+
+type Engine = Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>>;
+
+/** Start the (bundled, offline) reader. Resolves to null when it cannot start. */
+export async function createPlateReader(): Promise<PlateReader | null> {
+  let engine: Engine;
   try {
-    const bitmap = await createImageBitmap(photo, { imageOrientation: "from-image" });
     const { createWorker } = await import("tesseract.js");
-    worker = await createWorker("eng", 1, {
+    engine = await createWorker("eng", 1, {
       workerPath: "/ocr/worker.min.js",
       corePath: "/ocr",
       langPath: "/ocr/lang",
       gzip: true,
       workerBlobURL: false,
     });
-    await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" });
-    // The whole photo, then the middle of it (where she will have pointed the camera), then dark-on-light flipped.
-    const passes: { crop: boolean; invert: boolean; psm: string }[] = [
-      { crop: false, invert: false, psm: "6" },
-      { crop: true, invert: false, psm: "6" },
-      { crop: true, invert: false, psm: "11" },
-      { crop: true, invert: true, psm: "6" },
-    ];
-    for (const pass of passes) {
-      await worker.setParameters({ tessedit_pageseg_mode: pass.psm as never });
-      const { data } = await worker.recognize(prepare(bitmap, bitmap.width, bitmap.height, pass.crop, pass.invert));
-      const plate = plateFromOcrText(data.text);
-      if (plate) return plate;
-    }
-    return null;
+    await engine.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" });
   } catch {
     return null;
-  } finally {
-    await worker?.terminate().catch(() => undefined);
   }
+  // The whole frame, then the middle of it (where she will have pointed the camera), then dark-on-light flipped.
+  const passes: { crop: boolean; invert: boolean; psm: string }[] = [
+    { crop: true, invert: false, psm: "6" },
+    { crop: false, invert: false, psm: "6" },
+    { crop: true, invert: false, psm: "11" },
+    { crop: true, invert: true, psm: "6" },
+  ];
+  return {
+    async read(frame) {
+      try {
+        const w = frame instanceof HTMLVideoElement ? frame.videoWidth : frame.width;
+        const h = frame instanceof HTMLVideoElement ? frame.videoHeight : frame.height;
+        if (!w || !h) return null;
+        for (const pass of passes) {
+          await engine.setParameters({ tessedit_pageseg_mode: pass.psm as never });
+          const prepared = prepare(frame, w, h, pass.crop, pass.invert);
+          const { data } = await engine.recognize(prepared);
+          prepared.width = 0; // drop the working copy at once
+          const plate = plateFromOcrText(data.text);
+          if (plate) return plate;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+    async close() {
+      await engine.terminate().catch(() => undefined);
+    },
+  };
 }
