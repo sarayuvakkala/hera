@@ -104,7 +104,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
           if (event.audio_b64) getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec ?? "mp3", chime: false });
           break;
         case "route_alert":
-          if (event.state === "asking") navigator.vibrate?.([120, 80, 120]);
+          if (event.state === "asking" && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([120, 80, 120]);
           break;
         case "sos_state":
           // Deliberately nothing. See the comment on RideEngineProvider.
