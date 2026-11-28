@@ -33,12 +33,23 @@ export const DEMO_HOMES: Home[] = [
 ];
 
 const RADIUS_M = 3500;
+/** Rounding her position moves the search centre by up to about 0.8 km: look this much further, then keep only what is within RADIUS_M of her real position. */
+const COARSE_SLACK_M = 1200;
 /** Don't ask OpenStreetMap again until she has moved this far. */
 export const REFETCH_AFTER_M = 700;
 const TIMEOUT_MS = 8000;
 const MAX_STATIONS = 8;
 /** The demo pins only make sense if she is somewhere near them. */
 const DEMO_AREA_M = 8000;
+
+/**
+ * What leaves the phone for a map service: her position rounded to about 1 km (two decimals), so the service learns
+ * the neighbourhood, not the street. The exact position is only used here, to keep the results that are really near.
+ */
+export function coarse(p: LatLng): LatLng {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return { lat: round(p.lat), lng: round(p.lng) };
+}
 
 /** Great-circle distance in metres. */
 export function distanceM(a: LatLng, b: LatLng): number {
@@ -111,11 +122,12 @@ export function parsePhotonPolice(json: unknown, near: LatLng): Place[] {
 }
 
 async function fromPhoton(near: LatLng, fetcher: typeof fetch): Promise<Place[]> {
+  const sent = coarse(near);
   const params = new URLSearchParams({
     q: "police",
     osm_tag: "amenity:police",
-    lat: String(near.lat),
-    lon: String(near.lng),
+    lat: String(sent.lat),
+    lon: String(sent.lng),
     limit: "20",
     lang: "en",
     zoom: "14",
@@ -126,11 +138,12 @@ async function fromPhoton(near: LatLng, fetcher: typeof fetch): Promise<Place[]>
 }
 
 async function fromOverpass(near: LatLng, fetcher: typeof fetch): Promise<Place[]> {
-  const { lat, lng } = near;
+  const { lat, lng } = coarse(near);
+  const reach = RADIUS_M + COARSE_SLACK_M;
   const query =
     `[out:json][timeout:8];(` +
-    `node["amenity"="police"](around:${RADIUS_M},${lat},${lng});` +
-    `way["amenity"="police"](around:${RADIUS_M},${lat},${lng});` +
+    `node["amenity"="police"](around:${reach},${lat},${lng});` +
+    `way["amenity"="police"](around:${reach},${lat},${lng});` +
     `);out center 30;`;
   const res = await fetcher("https://overpass-api.de/api/interpreter", {
     method: "POST",
@@ -138,7 +151,7 @@ async function fromOverpass(near: LatLng, fetcher: typeof fetch): Promise<Place[
     body: `data=${encodeURIComponent(query)}`,
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  return res.ok ? parseOverpass(await res.json(), near) : [];
+  return res.ok ? parseOverpass(await res.json(), near).filter((p) => distanceM(near, p.position) <= RADIUS_M) : [];
 }
 
 export interface PoliceResult {
@@ -190,8 +203,9 @@ export async function searchPlace(q: string, near?: LatLng, fetcher: typeof fetc
   if (text.length < 3) return [];
   const params = new URLSearchParams({ q: text, limit: "5", lang: "en" });
   if (near) {
-    params.set("lat", String(near.lat));
-    params.set("lon", String(near.lng));
+    const sent = coarse(near);
+    params.set("lat", String(sent.lat));
+    params.set("lon", String(sent.lng));
   }
   try {
     const res = await fetcher(`https://photon.komoot.io/api/?${params}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
