@@ -5,7 +5,7 @@ You are working on Hera's frontend. Read `/PRD.md` (especially sections 5, 6, 7,
 ## Stack
 - Next.js (App Router) + TypeScript (strict) + Tailwind CSS. Package manager: `pnpm`.
 - Mic: `getUserMedia` with `echoCancellation`, `noiseSuppression` on. VAD: `@ricky0123/vad-web` (Silero) gives 16 kHz mono speech segments → encode 16-bit WAV → base64.
-- Map strip: Leaflet + OpenStreetMap. Plate: in-app camera read on the phone with tesseract.js (bundled under /ocr), or spoken (`POST /plate/read`), or typed. Audio out: Web Audio queue.
+- Map: full-screen MapLibre GL (CARTO dark tiles re-coloured to the brand) with OpenStreetMap police stations and her pinned homes. Plate: in-app camera read on the phone with tesseract.js (bundled under /ocr), or spoken (`POST /plate/read`), or typed. Audio out: Web Audio queue.
 - Own code only: this is not a template with small edits (we need 300+ lines of our own).
 
 ## Commands

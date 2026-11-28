@@ -11,6 +11,9 @@ import { base64WavToBlob } from "@/lib/audio/preview";
 import { endProblem, safeProblem, wakeProblem } from "@/lib/phrase-rules";
 import { phraseProblem } from "@/lib/setup-problem";
 import { ClipRecorder } from "@/components/setup/ClipRecorder";
+import { HomePinField } from "@/components/setup/HomePinField";
+import { AvatarPicker } from "@/components/avatar/AvatarPicker";
+import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/cn";
 import { easeInExpo, springGlide, springPop, springSoft } from "@/lib/motion";
 
@@ -27,12 +30,13 @@ const READING: Record<PassengerLang, string[]> = {
   ],
 };
 
-const STEPS = ["Language", "Contacts", "Your voice", "Wake phrase", "Safe phrase", "End phrase", "Save"] as const;
+const STEPS = ["Language", "Contacts", "Faces", "Your voice", "Wake phrase", "Safe phrase", "End phrase", "Save"] as const;
 // Step numbers, so a rejected recording can send her back to the right screen.
-const VOICE_STEP = 2;
-const WAKE_STEP = 3;
-const SAFE_STEP = 4;
-const END_STEP = 5;
+const FACES_STEP = 2;
+const VOICE_STEP = 3;
+const WAKE_STEP = 4;
+const SAFE_STEP = 5;
+const END_STEP = 6;
 
 export default function SetupPage() {
   const { loaded } = useProfile();
@@ -44,6 +48,8 @@ export default function SetupPage() {
 function SetupWizard() {
   const router = useRouter();
   const { profile, save } = useProfile();
+  const { faces, setFaces, homes, setHomes } = usePrefs();
+  const homeId = (i: number) => `home-${i}`;
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const [language, setLanguage] = useState<PassengerLang>(profile?.language ?? "hi-IN");
@@ -80,6 +86,7 @@ function SetupWizard() {
   const canNext = [
     true,
     contacts.filter((c) => c.trim()).length >= 1,
+    true,
     consent && reading.length >= 3,
     wake.length >= 3 && !wakeIssue,
     safe.length >= 3 && !safeIssue,
@@ -155,6 +162,14 @@ function SetupWizard() {
       verified = enrolled.ok && voiceprint !== null;
     }
 
+    // Homes follow the contact names as they were saved (a renamed contact keeps their pin).
+    setHomes(
+      homes.flatMap((h) => {
+        const i = contacts.findIndex((_, j) => homeId(j) === h.id);
+        const label = contacts[i]?.trim();
+        return label ? [{ ...h, label }] : [];
+      }),
+    );
     await save({
       language,
       contacts: contacts.map((label) => ({ label: label.trim() })).filter((c) => c.label),
@@ -254,7 +269,8 @@ function SetupWizard() {
                 <p className="mt-1.5 text-[0.95rem] leading-snug text-peach/75">They get your trip and any alert. Type or dictate names.</p>
                 <div className="mt-4 grid gap-3">
                   {contacts.map((value, i) => (
-                    <label key={i} className="block">
+                    <div key={i}>
+                    <label className="block">
                       <span className="text-[0.85rem] font-bold text-peach/70">Contact {i + 1}</span>
                       <input
                         value={value}
@@ -264,9 +280,30 @@ function SetupWizard() {
                         className="mt-1.5 w-full rounded-control bg-peach/10 px-4 py-3 text-[1.1rem] text-cream ring-1 ring-peach/25 placeholder:text-peach/40 focus:ring-2 focus:ring-coral focus:outline-none"
                       />
                     </label>
+                      <HomePinField
+                        name={value}
+                        home={homes.find((h) => h.id === homeId(i))}
+                        onPick={(hit) => {
+                          const rest = homes.filter((h) => h.id !== homeId(i));
+                          setHomes(
+                            hit
+                              ? [...rest, { id: homeId(i), label: value.trim() || `Contact ${i + 1}`, name: hit.name, position: hit.position }]
+                              : rest,
+                          );
+                        }}
+                      />
+                    </div>
                   ))}
                 </div>
                 <p className="mt-3 text-[0.85rem] text-peach/60">Phone numbers and chat IDs are set on the server, never stored here.</p>
+              </>
+            )}
+
+            {step === FACES_STEP && (
+              <>
+                <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">Faces for your rides</h1>
+                <p className="mt-1.5 mb-4 text-[0.95rem] leading-snug text-peach/75">One for you, one for the driver. The face of whoever is speaking lights up during a ride.</p>
+                <AvatarPicker value={faces} onChange={setFaces} />
               </>
             )}
 

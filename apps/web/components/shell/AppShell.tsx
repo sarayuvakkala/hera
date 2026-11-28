@@ -6,6 +6,7 @@ import { MotionConfig } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { HealthProvider } from "@/lib/health";
 import { ProfileProvider } from "@/lib/profile";
+import { PrefsProvider } from "@/lib/prefs";
 import { RideProvider } from "@/lib/ride/RideProvider";
 import { RideEngineProvider } from "@/lib/ride/engine";
 import { Logo } from "@/components/brand/Logo";
@@ -24,6 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion="user">
       <HealthProvider>
         <ProfileProvider>
+          <PrefsProvider>
           <RideProvider>
             <RideEngineProvider>
               <div className="relative flex min-h-dvh items-stretch justify-center md:items-center md:px-8 md:py-8">
@@ -50,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </RideEngineProvider>
           </RideProvider>
+          </PrefsProvider>
         </ProfileProvider>
       </HealthProvider>
     </MotionConfig>
