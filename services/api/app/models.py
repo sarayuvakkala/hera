@@ -50,6 +50,14 @@ class PhrasesResponse(BaseModel):
     message: str | None = None  # a plain sentence to show her; never contains what she said
 
 
+class PlateReadRequest(BaseModel):
+    audio_b64: str  # a short WAV of her saying the number plate
+
+
+class PlateReadResponse(BaseModel):
+    plate: str | None = None  # "KA05AB1234", or null when no plate could be made of what she said
+
+
 class WakeCheckRequest(BaseModel):
     audio_b64: str
     wake_text: str

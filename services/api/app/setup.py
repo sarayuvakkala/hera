@@ -31,7 +31,7 @@ from starlette.datastructures import FormData, UploadFile
 from . import config
 from .cloning import reference_from_clips
 from .matching import _agree, matches_phrase, phrase_score, validate_enrollment
-from .models import EnrollResponse, PhrasesResponse, WakeCheckRequest, WakeCheckResponse
+from .models import EnrollResponse, PhrasesResponse, PlateReadRequest, PlateReadResponse, WakeCheckRequest, WakeCheckResponse
 from .phrases import normalize
 from .ride import LanguageRoutingJudge, SpeechLike
 from .speaker import (
@@ -46,6 +46,7 @@ from .speaker import (
     encode_voiceprint,
 )
 from .speech import SpeechError, Transcript
+from .spoken_plate import plate_from_speech
 
 CLIPS_PER_PHRASE = 3
 log = logging.getLogger("hera.setup")
@@ -239,5 +240,24 @@ def build_router(get_speech: Callable[[], SpeechLike], get_speaker: Callable[[],
         matched = bool(text) and matches_phrase(text, body.wake_text) and voice.speaker == "you" and voice_ok
         similarity = None if voice.similarity is None else round(voice.similarity, 3)
         return WakeCheckResponse(matched=matched, similarity=similarity, text_score=int(round(score)))
+
+    @router.post("/plate/read", response_model=PlateReadResponse)
+    async def plate_read(body: PlateReadRequest) -> PlateReadResponse:
+        """She says the number plate instead of using the camera. Needs only the speech key, no ride."""
+        try:
+            wav = base64.b64decode(body.audio_b64, validate=True)
+        except (binascii.Error, ValueError):
+            raise http_error(422, "bad_audio", "audio_b64 is not valid base64") from None
+        if not wav:
+            raise http_error(422, "empty_recording", "the clip is empty")
+        if len(wav) > MAX_CLIP_BYTES:
+            raise http_error(413, "recording_too_long", "the clip is longer than 30 seconds")
+        try:
+            heard = await get_speech().transcribe(wav)
+        except SpeechError as exc:
+            raise speech_http_error(exc) from None
+        plate = plate_from_speech(heard.text)
+        log.info("plate read: %s", "plate made" if plate else "no plate in what was said")  # never the words
+        return PlateReadResponse(plate=plate)
 
     return router
