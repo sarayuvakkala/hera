@@ -109,9 +109,11 @@ async def no_key_checks(base: str, report: Report) -> None:
     report.check("alerts run in mock mode", body.get("alerts_mode") == "mock", str(body.get("alerts_mode")))
     demo = http.get("/demo/ride")
     script = demo.json() if demo.status_code == 200 else {}
+    # The script's timed entries are all server events; what Hera says is in "captions" and the end summary in "summary".
     kinds = {k for e in script.get("events", []) for k in ("event", "caption", "summary") if k in e}
-    report.check("GET /demo/ride works without keys", demo.status_code == 200 and kinds == {"event", "caption", "summary"},
-                 f"{len(script.get('events', []))} entries")
+    report.check("GET /demo/ride works without keys",
+                 demo.status_code == 200 and kinds == {"event"} and bool(script.get("captions")) and bool(script.get("summary")),
+                 f"{len(script.get('events', []))} entries, {len(script.get('captions', []))} captions")
     report.check("the demo ride is text only", not any(e.get("event", {}).get("type") == "play_audio" for e in script.get("events", [])))
 
     print("Setup endpoints with no key")
