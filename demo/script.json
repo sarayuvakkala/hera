@@ -1,17 +1,246 @@
 {
-  "title": "Hera demo ride (placeholder script)",
-  "placeholder": true,
-  "note": "Replace with the real script and Sarvam-generated audio. Event shapes match PRD section 9; 'at' is seconds from start. sos_state events go to the Alert log only, never the Ride screen. Kannada text needs a native-speaker check.",
-  "duration_s": 24,
+  "title": "Hera demo ride",
+  "description": "A scripted ride that plays with no keys, no microphone and no audio. Entries are timed in seconds from the start. Each is exactly one of: `event` (a server event in the live WebSocket shape: feed it to the same handler as live events), `caption` (what Hera would say, as text; the live server sends these as play_audio events with audio), or `summary` (what POST /ride/end returns). The silent alarm shows only as sos_state events, which the app logs and never shows on the Ride screen.",
+  "note": "Text only for now: no audio has been generated. The Kannada and Hindi lines have not been checked by a native speaker.",
+  "ride": {
+    "ride_id": "demo",
+    "language": "hi-IN",
+    "plate": "KA05AB1234",
+    "origin_name": "Koramangala",
+    "destination_name": "Indiranagar metro"
+  },
+  "duration_s": 49.0,
   "events": [
-    { "at": 0.5, "event": { "type": "status", "providers": { "sarvam": "key_not_set" } } },
-    { "at": 2.0, "event": { "type": "transcript", "id": "t_1", "speaker": "you", "text": "इंदिरानगर मेट्रो जाना है", "translation": "ಇಂದಿರಾನಗರ ಮೆಟ್ರೋಗೆ ಹೋಗಬೇಕು", "lang": "hi-IN", "ts": 2.0 } },
-    { "at": 4.0, "event": { "type": "fare", "state": "quoted", "meter": 126, "quoted": null } },
-    { "at": 6.5, "event": { "type": "fare", "state": "locked", "meter": 126, "quoted": null } },
-    { "at": 9.0, "event": { "type": "route_alert", "kind": "detour", "state": "asking" } },
-    { "at": 11.0, "event": { "type": "ask_user", "id": "q_1", "prompt_text": "रास्ता बदल गया है। सब ठीक है?" } },
-    { "at": 15.0, "event": { "type": "sos_state", "state": "armed" } },
-    { "at": 17.0, "event": { "type": "sos_state", "state": "alerting" } },
-    { "at": 22.0, "event": { "type": "sos_state", "state": "simulated_112" } }
+    {
+      "at": 0.5,
+      "event": {
+        "type": "sos_state",
+        "state": "armed"
+      }
+    },
+    {
+      "at": 1.0,
+      "caption": {
+        "id": "a_1",
+        "speaker": "hera",
+        "lang": "kn-IN",
+        "text": "ನಮಸ್ಕಾರ, ಈ ಪ್ರಯಾಣವನ್ನು ಕುಟುಂಬದೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲಾಗಿದೆ, ಲೈವ್ ಟ್ರ್ಯಾಕ್ ಆಗುತ್ತದೆ.",
+        "label": "Hera",
+        "target": "speaker",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 4.0,
+      "event": {
+        "type": "transcript",
+        "id": "t_2",
+        "speaker": "you",
+        "text": "इंदिरानगर मेट्रो जाना है",
+        "translation": "ನಾನು ಇಂದಿರಾ ನಗರ ಮೆಟ್ರೋಗೆ ಹೋಗಬೇಕು.",
+        "lang": "hi-IN",
+        "ts": 4.0
+      }
+    },
+    {
+      "at": 4.2,
+      "caption": {
+        "id": "t_2",
+        "speaker": "you",
+        "lang": "kn-IN",
+        "text": "ನಾನು ಇಂದಿರಾ ನಗರ ಮೆಟ್ರೋಗೆ ಹೋಗಬೇಕು.",
+        "label": "Translated · AI voice",
+        "target": "speaker",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 6.0,
+      "event": {
+        "type": "fare",
+        "state": "quoted",
+        "meter": 126,
+        "quoted": null
+      }
+    },
+    {
+      "at": 6.2,
+      "event": {
+        "type": "ask_user",
+        "id": "q_3",
+        "prompt_text": "मीटर से किराया लगभग ₹126 होगा। ठीक है?",
+        "audio_b64": null,
+        "codec": null
+      }
+    },
+    {
+      "at": 6.4,
+      "caption": {
+        "id": "a_4",
+        "speaker": "hera",
+        "lang": "kn-IN",
+        "text": "ಮೀಟರ್ ಪ್ರಕಾರ ಬಾಡಿಗೆ ಸುಮಾರು ₹126 ಆಗುತ್ತದೆ. ಸರಿಯೇ?",
+        "label": "Hera",
+        "target": "speaker",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 10.5,
+      "event": {
+        "type": "fare",
+        "state": "locked",
+        "meter": 126,
+        "quoted": null
+      }
+    },
+    {
+      "at": 12.0,
+      "event": {
+        "type": "transcript",
+        "id": "t_5",
+        "speaker": "driver",
+        "text": "ಇಲ್ಲಿಂದ ಮುಖ್ಯ ರಸ್ತೆಯಲ್ಲಿ ಹೋಗೋಣ",
+        "translation": "यहाँ से मुख्य सड़क पर चलते हैं।",
+        "lang": "kn-IN",
+        "ts": 12.0
+      }
+    },
+    {
+      "at": 12.2,
+      "caption": {
+        "id": "t_5",
+        "speaker": "driver",
+        "lang": "hi-IN",
+        "text": "यहाँ से मुख्य सड़क पर चलते हैं।",
+        "label": "Translated · AI voice",
+        "target": "earphone",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 16.0,
+      "event": {
+        "type": "route_alert",
+        "kind": "detour",
+        "state": "asking"
+      }
+    },
+    {
+      "at": 16.2,
+      "event": {
+        "type": "ask_user",
+        "id": "q_6",
+        "prompt_text": "रास्ता बदल गया है। सब ठीक है?",
+        "audio_b64": null,
+        "codec": null
+      }
+    },
+    {
+      "at": 16.4,
+      "caption": {
+        "id": "a_7",
+        "speaker": "hera",
+        "lang": "kn-IN",
+        "text": "ದಾರಿ ಬದಲಾಗಿದೆ, ದಯವಿಟ್ಟು ಮುಖ್ಯ ರಸ್ತೆಗೆ ಬನ್ನಿ.",
+        "label": "Hera",
+        "target": "speaker",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 19.0,
+      "event": {
+        "type": "route_alert",
+        "kind": "detour",
+        "state": "ok"
+      }
+    },
+    {
+      "at": 24.0,
+      "event": {
+        "type": "sos_state",
+        "state": "alerting"
+      }
+    },
+    {
+      "at": 24.1,
+      "event": {
+        "type": "sos_state",
+        "state": "countdown"
+      }
+    },
+    {
+      "at": 44.0,
+      "event": {
+        "type": "sos_state",
+        "state": "simulated_112"
+      }
+    },
+    {
+      "at": 48.0,
+      "caption": {
+        "id": "a_8",
+        "speaker": "hera",
+        "lang": "hi-IN",
+        "text": "सवारी पूरी हुई। किराया ₹126।",
+        "label": "Hera",
+        "target": "speaker",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 48.1,
+      "caption": {
+        "id": "a_9",
+        "speaker": "hera",
+        "lang": "kn-IN",
+        "text": "ಸವಾರಿ ಮುಗಿದಿದೆ. ಬಾಡಿಗೆ ₹126.",
+        "label": "Hera",
+        "target": "speaker",
+        "voice": "neutral",
+        "audio_url": null
+      }
+    },
+    {
+      "at": 48.5,
+      "summary": {
+        "fare_locked": 126,
+        "duration_s": 48,
+        "alerts": [
+          {
+            "ts": 10.5,
+            "kind": "fare_locked",
+            "detail": "fare locked at 126"
+          },
+          {
+            "ts": 16.0,
+            "kind": "route_alert",
+            "detail": "detour"
+          },
+          {
+            "ts": 19.0,
+            "kind": "route_ok",
+            "detail": "she said she is OK (detour)"
+          },
+          {
+            "ts": 24.0,
+            "kind": "sos",
+            "detail": "family alerted (safe_phrase)"
+          },
+          {
+            "ts": 44.0,
+            "kind": "simulated_112",
+            "detail": "simulated 112 message sent (kn, hi, en)"
+          }
+        ]
+      }
+    }
   ]
 }

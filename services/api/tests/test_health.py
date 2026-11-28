@@ -63,7 +63,7 @@ def test_default_demo_dir_never_crashes_on_shallow_paths():
 
 
 def test_unbuilt_endpoints_say_not_implemented(client):
-    assert client.post("/ride/start").status_code == 501
+    assert client.post("/ride/complaint").status_code == 501
 
 
 def test_websocket_sends_status_first(client):
