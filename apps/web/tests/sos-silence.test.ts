@@ -60,3 +60,19 @@ describe("ride reducer", () => {
     expect(s.ride.ask).toBeNull();
   });
 });
+
+describe("alert log wording and counting", () => {
+  it("treats armed as 'ready', not as an alert", () => {
+    const s = rideReducer(initialStore, { type: "server", event: { type: "sos_state", state: "armed" }, now: 1 });
+    expect(s.log.at(-1)).toMatchObject({ title: "Silent alarm ready", alert: false });
+  });
+
+  it("counts a route check-in and the family alert, not every SOS step", () => {
+    let s = rideReducer(initialStore, { type: "server", event: { type: "route_alert", kind: "detour", state: "asking" }, now: 1 });
+    s = rideReducer(s, { type: "server", event: { type: "route_alert", kind: "detour", state: "ok" }, now: 2 });
+    for (const state of ["armed", "alerting", "countdown", "simulated_112"] as const) {
+      s = rideReducer(s, { type: "server", event: { type: "sos_state", state }, now: 3 });
+    }
+    expect(s.log.filter((e) => e.alert)).toHaveLength(2);
+  });
+});
