@@ -14,7 +14,14 @@ from pathlib import Path
 # --- Voice match ---------------------------------------------------------
 WAKE_SIMILARITY_MIN = 0.75
 SAFE_SIMILARITY_MIN = 0.60
-CANCEL_SIMILARITY_MIN = 0.80
+CANCEL_SIMILARITY_MIN = 0.80  # "Hera cancel": two words, so even her own voice rarely scores this high (real test: 0.45-0.51)
+# Her end-of-ride phrase has its own bar, lower than the wake phrase's: ending a ride is low risk, and a real test
+# scored her own 4-word end phrase at 0.50 against the old bar of 0.75. Still above what a stranger's voice scores.
+END_SIMILARITY_MIN = 0.60
+# Cancel by saying the safe phrase AGAIN while the countdown runs: a long phrase, so her voice scores like it did when
+# she raised the alarm (0.71-0.74), and the same bar as raising it (SAFE_SIMILARITY_MIN). Not in the first seconds, so
+# one phrase heard twice (the same audio split in two) can never cancel itself.
+SOS_CANCEL_MIN_DELAY_SECONDS = 3.0
 UNCLEAR_BAND = (0.60, 0.75)
 PHRASE_MATCH_MIN = 80  # % of the phrase's words that must be heard, in order (see matching.py)
 PHRASE_MIN_WORDS = 3  # her wake and safe phrases must be at least this long

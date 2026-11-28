@@ -78,7 +78,9 @@ All thresholds live in one config (`services/api/app/config.py`) and are mirrore
 |---|---|---|
 | `WAKE_SIMILARITY_MIN` | 0.75 | voice match needed to accept her wake phrase |
 | `SAFE_SIMILARITY_MIN` | 0.60 | looser, so a stressed whisper still triggers SOS |
-| `CANCEL_SIMILARITY_MIN` | 0.80 | strict, so the driver's voice can never cancel an alert |
+| `CANCEL_SIMILARITY_MIN` | 0.80 | strict, for the two-word "Hera cancel" (a real phone test scored her own voice 0.45-0.51 on it, so it rarely works: see below) |
+| `END_SIMILARITY_MIN` | 0.60 | her own end-of-ride phrase (a real test scored it 0.50 against the old bar of 0.75); the wake phrase keeps 0.75 |
+| `SOS_CANCEL_MIN_DELAY_SECONDS` | 3 | cancelling by saying the safe phrase again is ignored in the first seconds, so one phrase heard twice cannot cancel itself |
 | `UNCLEAR_BAND` | 0.60–0.75 | speaker unclear → fall back on language, then ask her |
 | `PHRASE_MATCH_MIN` | 80 | % of the phrase's words that must be heard, in order, for wake and safe phrases |
 | `PHRASE_MIN_WORDS` | 3 | shortest wake or safe phrase allowed |
@@ -110,7 +112,7 @@ All thresholds live in one config (`services/api/app/config.py`) and are mirrore
 
 5. **Route watch.** Demo buttons **"Simulate detour"** and **"Simulate long stop"**. Trigger when over `DETOUR_DISTANCE_M` off route for `DETOUR_SECONDS`, or stopped over `LONG_STOP_SECONDS`. The phone vibrates and Hera quietly asks her: "Raasta badal gaya hai. Sab theek hai?" The **neutral** voice tells the driver aloud in Kannada: *"Route badalagide, dayavittu main road ge banni."* "Nahi" or `ASK_TIMEOUT_SECONDS` of silence → step 6.
 
-6. **Silent SOS.** If speech matches her safe phrase (≥ `PHRASE_MATCH_MIN`, voice ≥ `SAFE_SIMILARITY_MIN`) or she says "Hera help": **the screen must NOT change.** Immediately send the family alert (live location, plate, route) and start recording. After `SOS_CANCEL_WINDOW_SECONDS`, unless her verified voice (≥ `CANCEL_SIMILARITY_MIN`) says "Hera cancel", play the **simulated 112 message** in Kannada, Hindi, then English: *"Automated alert from Hera on behalf of Riya. Woman in danger in auto KA 05 AB 1234 near Hebbal flyover, heading north. She speaks Hindi."* The driver's voice can never cancel.
+6. **Silent SOS.** If speech matches her safe phrase (≥ `PHRASE_MATCH_MIN`, voice ≥ `SAFE_SIMILARITY_MIN`) or she says "Hera help": **the screen must NOT change.** Immediately send the family alert (live location, plate, route) and start recording. After `SOS_CANCEL_WINDOW_SECONDS`, unless her verified voice cancels it, play the **simulated 112 message**. **She cancels in one of two ways:** saying "Hera cancel" (voice ≥ `CANCEL_SIMILARITY_MIN`), or **saying her safe phrase again** after the first 3 seconds (voice ≥ `SAFE_SIMILARITY_MIN`, the bar that raised the alarm). The second is the reliable one: a 6-word phrase scored her voice 0.71-0.74 on a real phone, a 2-word command 0.45-0.51. "Hera help" never cancels. The family is told it was cancelled, and nothing about it shows on the Ride screen. Then play the **simulated 112 message** in Kannada, Hindi, then English: *"Automated alert from Hera on behalf of Riya. Woman in danger in auto KA 05 AB 1234 near Hebbal flyover, heading north. She speaks Hindi."* The driver's voice can never cancel.
 
 7. **End ride.** Wake phrase plus "ride khatam": speak the fare in both languages, then ask "Kuch report karna hai?" If she describes an incident, draft a Kannada and English complaint with time, plate, route, fare and her words (**only if time**).
 
