@@ -32,14 +32,16 @@ class HealthResponse(BaseModel):
 
 class EnrollResponse(BaseModel):
     voiceprint: str | None = None
-    voice_id: str | None = None
+    voice_id: str | None = None  # always null: no voice is saved at the speech provider
     cloning: Literal["ok", "unavailable"] = "unavailable"
+    voice_sample: str | None = None  # base64 WAV (about 10 s) to keep on her device and send back in /ride/start
 
 
 class PhrasesResponse(BaseModel):
     accepted: bool
     wake_text: str | None = None
     safe_text: str | None = None
+    end_text: str | None = None  # only when she recorded an end phrase
     reason: Literal["too_short", "too_similar", "not_consistent"] | None = None
 
 
@@ -69,8 +71,11 @@ class RideStartRequest(BaseModel):
     contacts: list[Contact] = Field(default_factory=list)
     wake_text: str
     safe_text: str
+    end_text: str | None = None  # her own end-of-ride phrase; without it the built-in words end the ride
     voiceprint: str | None = None
     voice_id: str | None = None
+    voice_sample: str | None = None  # her cloning sample from /setup/enroll; used only with clone_consent
+    clone_consent: bool = False  # she ticked the consent box in setup
     plate: str
     origin: LatLng
     driver_language: Literal["kn-IN"] = "kn-IN"
