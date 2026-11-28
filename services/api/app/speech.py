@@ -202,6 +202,19 @@ class SarvamClient:
             raise SpeechError("bad_response", "no translated_text")
         return clean_translation(out)
 
+    async def transliterate(self, text: str, source: str, target: str) -> str:
+        """The same words written in another script ("फोरम मॉल जाना है" -> "Forum mall jaana hai"), not translated."""
+        if len(text) > config.MAX_TRANSLATE_CHARS:
+            raise SpeechError("text_too_long", f"over {config.MAX_TRANSLATE_CHARS} characters")
+        body = await self._send(
+            "/transliterate",
+            json={"input": text, "source_language_code": source, "target_language_code": target},
+        )
+        out = body.get("transliterated_text")
+        if not out:
+            raise SpeechError("bad_response", "no transliterated_text")
+        return str(out).strip()
+
     async def synthesize(
         self, text: str, lang: str, *, speaker: str, codec: Codec = "mp3", rate: int = 22050,
         pace: float | None = None, temperature: float | None = None,
@@ -262,6 +275,9 @@ class SpeechService:
         return await self.client.transcribe(
             wav, mode=mode, keyterms=(*config.DEFAULT_KEYTERMS, *extra_terms)
         )
+
+    async def transliterate(self, text: str, source_lang: str, target_lang: str) -> str:
+        return await self.client.transliterate(text.strip(), source_lang, target_lang)
 
     async def translate(self, text: str, source_lang: str, target_lang: str) -> Translation:
         """Fixed Kannada for critical phrases; machine translation for everything else."""

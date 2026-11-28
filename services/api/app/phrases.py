@@ -198,6 +198,16 @@ SYSTEM_LINES: dict[str, dict[str, str]] = {
         "kn-IN": "ನಮಸ್ಕಾರ, ಈ ಪ್ರಯಾಣವನ್ನು ಕುಟುಂಬದೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲಾಗಿದೆ, ಲೈವ್ ಟ್ರ್ಯಾಕ್ ಆಗುತ್ತದೆ.",
         "hi-IN": "राइड शुरू हो गई है। ट्रिप परिवार के साथ शेयर कर दी गई है।",
     },
+    # Said when the place she named could not be found on the map. She is asked to say it again.
+    "destination_unclear": {
+        "hi-IN": "मुझे यह जगह नहीं मिली। कृपया जगह का नाम फिर से बताइए।",
+        "en-IN": "I could not find that place. Please say the place name again.",
+    },
+    # Said when she answers "no" to a fare quoted for a place found on the map: the place was probably wrong.
+    "destination_again": {
+        "hi-IN": "ठीक है। कृपया जगह का नाम फिर से बताइए।",
+        "en-IN": "Okay. Please say the place name again.",
+    },
     "route_check_driver": {
         "kn-IN": "ದಾರಿ ಬದಲಾಗಿದೆ, ದಯವಿಟ್ಟು ಮುಖ್ಯ ರಸ್ತೆಗೆ ಬನ್ನಿ.",
     },
@@ -214,6 +224,11 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "hi-IN": "मीटर से किराया लगभग ₹{meter} होगा। ठीक है?",
         "en-IN": "The meter fare will be about ₹{meter}. Is that okay?",
         "kn-IN": "ಮೀಟರ್ ಪ್ರಕಾರ ಬಾಡಿಗೆ ಸುಮಾರು ₹{meter} ಆಗುತ್ತದೆ. ಸರಿಯೇ?",
+    },
+    # The quote when the destination was found on the map: the place is read back so a mishearing is caught.
+    "fare_quote_place": {
+        "hi-IN": "{place}, लगभग {km} किलोमीटर। मीटर से किराया लगभग ₹{meter} होगा। ठीक है?",
+        "en-IN": "{place}, about {km} km. The meter fare will be about ₹{meter}. Is that okay?",
     },
     "fare_dispute_rider": {
         "hi-IN": "ड्राइवर ₹{quoted} मांग रहे हैं, मीटर का किराया ₹{meter} है। मीटर से चलें, या ₹{quoted} मान लें?",

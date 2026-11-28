@@ -36,6 +36,7 @@ from .models import (
     UtteranceEvent,
 )
 from .phrases import normalize
+from .places import OpenStreetMapPlaces, PlaceFinder
 from .ride import Ride, RideConfig
 from .setup import build_router
 from .speaker import BadVoiceprint, SpeakerService, SpeakerVoiceJudge, decode_voiceprint
@@ -80,6 +81,9 @@ async def lifespan(_: FastAPI):
         sink = app.state.alerts
         if sink is not None and hasattr(sink, "aclose"):
             await sink.aclose()
+        places = app.state.places
+        if places is not None and hasattr(places, "aclose"):
+            await places.aclose()
 
 
 # The app's own log lines (hera.*) must show up in `docker logs`. They hold numbers and codes only, never what
@@ -97,6 +101,7 @@ app.state.rides = {}  # ride_id -> Ride (in memory only: no database)
 app.state.alerts = None  # built on first use: Telegram only if asked for and ready, otherwise the mock
 app.state.speech = None  # built on first use from the environment
 app.state.speaker = None  # the speaker model: loads in the background after startup
+app.state.places = None  # the OpenStreetMap lookup: built on first use (off when PLACES_LOOKUP=off)
 
 _settings = load_settings()
 app.add_middleware(
@@ -117,6 +122,15 @@ def get_speaker() -> SpeakerService:
     if app.state.speaker is None:
         app.state.speaker = SpeakerService.from_settings(load_settings())
     return app.state.speaker
+
+
+def get_places() -> PlaceFinder | None:
+    """None means every ride uses the demo route (PLACES_LOOKUP=off)."""
+    if not config.places_lookup_enabled():
+        return None
+    if app.state.places is None:
+        app.state.places = OpenStreetMapPlaces()
+    return app.state.places
 
 
 def get_alerts() -> AlertSink:
@@ -241,7 +255,7 @@ async def ride_start(body: RideStartRequest, request: Request) -> RideStartRespo
             voice = SpeakerVoiceJudge(speaker, decode_voiceprint(body.voiceprint))
         except BadVoiceprint:
             voice = None  # a stale or broken voiceprint must never stop a ride from starting
-    ride = Ride(cfg, get_speech(), get_alerts(), voice=voice)
+    ride = Ride(cfg, get_speech(), get_alerts(), voice=voice, places=get_places())
     events = await ride.start()
     app.state.rides[ride_id] = ride
 

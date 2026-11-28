@@ -22,6 +22,7 @@ Cloned voices are not built either: translations use the neutral voice.
 from __future__ import annotations
 
 import asyncio
+import logging
 import base64
 import binascii
 import math
@@ -35,7 +36,7 @@ from rapidfuzz import fuzz
 
 from . import config
 from .alerts import AlertDeliveryError, AlertSink, SosInfo
-from .fare import decide_fare, parse_amount, route_fare
+from .fare import decide_fare, meter_fare, parse_amount, route_fare
 from .destination import could_be_destination
 from .matching import addressed_to_hera, check_sos, detect_command, is_wake, matches_phrase, parse_yes_no, phrase_score
 from .mock_route import MOCK_ROUTE
@@ -51,6 +52,7 @@ from .models import (
     TranscriptEvent,
     UtteranceEvent,
 )
+from .places import PlaceFinder, PlacesUnavailable, Trip
 from .phrases import (
     LANGUAGE_NAMES,
     SYSTEM_LINES,
@@ -64,6 +66,7 @@ from .phrases import (
 from .route import Point, Polyline, RouteWatcher
 from .speech import Audio, SpeechError, Transcript, Translation
 
+log = logging.getLogger("hera.ride")  # numbers and kinds only: never what anyone said
 HI, EN, KN = "hi-IN", "en-IN", "kn-IN"
 HERA_LABEL = "Hera"
 TRANSLATED_LABEL = "Translated · AI voice"
@@ -104,6 +107,7 @@ class LanguageRoutingJudge:
 class SpeechLike(Protocol):
     async def transcribe(self, wav: bytes) -> Transcript: ...
     async def translate(self, text: str, source_lang: str, target_lang: str) -> Translation: ...
+    async def transliterate(self, text: str, source_lang: str, target_lang: str) -> str: ...
     async def speak(self, text: str, lang: str, *, cacheable: bool = False) -> Audio: ...
     async def speak_translation(self, translation: Translation) -> Audio: ...
     async def speak_cloned(self, translation: Translation, reference: bytes) -> Audio: ...
@@ -175,13 +179,19 @@ class Ride:
         *,
         voice: VoiceJudge | None = None,
         route: Polyline = MOCK_ROUTE,
+        places: PlaceFinder | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.cfg = cfg
         self.speech = speech
         self.alerts = alerts
         self.voice = voice or LanguageRoutingJudge()
-        self.route = route
+        # The demo route, begun from where she really is (a rider far from Koramangala would otherwise be "off the route"
+        # from the first second). Only a route we were given is left alone.
+        self.route = route.shifted_to(cfg.origin) if route is MOCK_ROUTE and cfg.origin is not None else route
+        self.places = places  # None = every ride uses the demo route
+        self.trip: Trip | None = None  # where she is really going, once her words were found on the map
+        self._dest_misses = 0
         self.clock = clock
 
         self.state = RideState.IDLE
@@ -192,7 +202,9 @@ class Ride:
         self.arrived = False
         self.alert_log: list[AlertSummary] = []
 
-        self._watcher = RouteWatcher(route)
+        # With the map lookup on, detours are watched only once the real route is known (she has named the place):
+        # before that there is no route to be "off". With it off (tests, offline demo) the demo route is watched.
+        self._watcher = RouteWatcher(self.route if places is None else None)
         self._route_ts: float | None = None  # the latest GPS timestamp (the watcher runs on that clock)
         self._pending: dict[str, _Pending] = {}
         self._sos: _Sos | None = None
@@ -490,13 +502,64 @@ class Ride:
         return events
 
     # --- fare ------------------------------------------------------------------------
-    async def _quote_fare(self) -> list[dict]:
-        meter = route_fare(self.route)
+    async def _find_trip(self, text: str, lang: str) -> tuple[Literal["found", "missed", "demo"], Trip | None]:
+        """Where she said she is going, on the map. "demo" = use the demo route (no lookup, or it could not be done)."""
+        origin = self.last_location or self.cfg.origin
+        if self.places is None or origin is None:
+            return "demo", None
+        # Her words two ways: translated to English, and written in English letters ("Forum mall jaana hai"). A short
+        # fragment is sometimes mistranslated ("Forum Mall" came back as "Forum Mall is open"), and the second way
+        # does not depend on that.
+        tasks = [self.speech.translate(text, lang, EN)]
+        if lang != EN:
+            tasks.append(self.speech.transliterate(text, lang, EN))
+        wordings: list[str] = []
+        for got in await asyncio.gather(*tasks, return_exceptions=True):
+            said = got.text if isinstance(got, Translation) else got
+            if isinstance(said, str) and said.strip():
+                wordings.append(said)
+        if not wordings:
+            log.info("map lookup not possible (no English words): demo route used")
+            return "demo", None
+        try:
+            trip = await asyncio.wait_for(self.places.trip(wordings, origin), config.PLACES_TOTAL_SECONDS)
+        except (PlacesUnavailable, asyncio.TimeoutError) as exc:
+            log.info("map lookup not possible (%s): demo route used", type(exc).__name__)
+            return "demo", None
+        if trip is not None:
+            return "found", trip
+        self._dest_misses += 1
+        log.info("place not found (miss %d)", self._dest_misses)
+        return ("missed", None) if self._dest_misses < config.PLACES_MAX_MISSES else ("demo", None)
+
+    async def _translate_for_driver(self, text: str, lang: str, trip: Trip) -> Translation:
+        """The driver's sentence for a destination found on the map: a whole sentence around the place's name."""
+        try:
+            made = await self.speech.translate(f"I need to go to {trip.destination}.", EN, KN)
+        except SpeechError:
+            return await self.speech.translate(text, lang, KN)  # the plain translation of what she said
+        return Translation(text, lang, KN, made.text, "machine")
+
+    async def _quote_fare(self, trip: Trip | None = None) -> list[dict]:
+        """`trip` is where she is going (None = the demo route)."""
+        if trip is not None:
+            self.trip = trip
+            if trip.route:
+                try:
+                    self._watcher.set_route(Polyline(trip.route))
+                except ValueError:
+                    pass  # an unusable line: no detour watch, the fare still follows the distance
+            meter = meter_fare(trip.distance_km)
+            line = render("fare_quote_place", self._rider_lang(), place=trip.destination, km=f"{trip.distance_km:g}", meter=meter)
+        else:
+            meter = route_fare(self.route)
+            line = render("fare_quote", self._rider_lang(), meter=meter)
+        log.info("fare quoted from %s", "the map distance" if trip else "the demo route")
         self.fare = FareState("quoted", meter)
         qid = self._id("q")
         self._pending["fare_confirm"] = _Pending(qid, "fare_confirm")
         events = [_ev(FareEvent(state="quoted", meter=meter, quoted=None))]
-        events += await self._ask(qid, render("fare_quote", self._rider_lang(), meter=meter), self._rider_lang(), cacheable=True)
+        events += await self._ask(qid, line, self._rider_lang(), cacheable=trip is None)
         events += await self._say(render("fare_quote", KN, meter=meter), KN, cacheable=True)
         return events
 
@@ -637,9 +700,21 @@ class Ride:
                     return self._lock_fare(self.fare.meter or 0, None)
                 return []
             if verdict == "no":
+                if voice.speaker == "you" and self.trip is not None:
+                    # She said no to a quote for a place found on the map: most likely the place is wrong.
+                    self._forget_destination()
+                    return await self._say_system("destination_again", self._rider_lang())
                 confirm.confirmed.clear()
                 return []
         return None
+
+    def _forget_destination(self) -> None:
+        """Back to "no destination yet": she can say the place again and get a new fare. Only before the fare is locked."""
+        self.fare = FareState()
+        self.trip = None
+        self._dest_misses = 0
+        self._pending.pop("fare_confirm", None)
+        self._watcher.clear_route()  # no road to be "off" until the right place is known
 
     async def _translate_and_speak(
         self, text: str, heard: Transcript, voice: VoiceResult, event: UtteranceEvent
@@ -650,8 +725,27 @@ class Ride:
 
         from_her = voice.speaker == "you"
         target = KN if from_her else self._rider_lang()
+        # Her destination is found on the map FIRST. A bare place name ("Forum Mall") is too short for the translator
+        # (it once came back as "Forum Mall is open"), so once the place is known the driver hears a whole sentence
+        # built around its name instead.
+        # A new place named after a quote for a place from the map (before the fare is locked) is a correction.
+        correcting = self.fare.stage == "quoted" and self.trip is not None
+        names_a_place = (
+            from_her
+            and (self.fare.stage == "none" or correcting)
+            and could_be_destination(text)
+            and match_fixed_phrase(text) is None
+        )
+        found: Trip | None = None
+        if names_a_place and correcting:
+            self._forget_destination()
+        if names_a_place:
+            outcome, found = await self._find_trip(text, heard.language)
+            if outcome == "missed":  # nothing is said to the driver: she is asked to say the place again
+                shown = TranscriptEvent(id=tid, speaker="you", text=text, translation=None, lang=heard.language, ts=event.ts)
+                return [_ev(shown)] + await self._say_system("destination_unclear", self._rider_lang())
         try:
-            translation = await self.speech.translate(text, heard.language, target)
+            translation = await self._translate_for_driver(text, heard.language, found) if found else await self.speech.translate(text, heard.language, target)
             # Only HER voice is ever cloned (with her consent). The driver is never cloned: his replies are spoken
             # in a natural human-sounding app voice and labelled.
             if from_her and self.cfg.voice_sample is not None:
@@ -678,6 +772,6 @@ class Ride:
             amount = parse_amount(text)
             if amount is not None:
                 events += await self._on_quote(amount)
-        elif from_her and self.fare.stage == "none" and translation.kind != "fixed" and could_be_destination(text):
-            events += await self._quote_fare()  # the first thing she says that sounds like a destination
+        elif names_a_place and translation.kind != "fixed":
+            events += await self._quote_fare(found)  # the first thing she says that names a place
         return events
