@@ -37,7 +37,7 @@ def test_a_good_end_phrase_is_accepted_and_returned():
 
 @pytest.mark.parametrize("end, reason", [
     (three("shaam ko"), "too_short"),
-    (["shaam ko chai peene chalenge", "mausam bahut accha hai aaj", "shaam ko chai peene chalenge"], "not_consistent"),
+    (["shaam ko chai peene chalenge", "mausam bahut accha hai aaj", "kal office jaana hai mujhe"], "not_consistent"),
     (three("haan theek hai ok"), "too_similar"),  # built-in yes words
     (three("hera cancel kar do ji"), "too_similar"),  # a built-in command
     (three(SAFE), "too_similar"),  # the same as her safe phrase
@@ -100,7 +100,9 @@ def test_a_rejected_end_phrase_is_a_normal_200_with_a_reason_and_no_phrases(api)
     client, speech = api
     files = record(speech, three(WAKE_DEV), three(SAFE_DEV)) + record_end(speech, three(SAFE_DEV))
     body = client.post("/setup/phrases", files=files).json()
-    assert body == {"accepted": False, "wake_text": None, "safe_text": None, "end_text": None, "reason": "too_similar"}
+    assert (body["accepted"], body["reason"], body["field"]) == (False, "too_similar", "end")
+    assert body["wake_text"] is None and body["safe_text"] is None and body["end_text"] is None
+    assert "end phrase" in body["message"]
 
 
 # --- /ride/start ---------------------------------------------------------------------------------------
