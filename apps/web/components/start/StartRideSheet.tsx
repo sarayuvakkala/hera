@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CirclePlay, Loader2, Pencil, Share2 } from "lucide-react";
+import { Check, CirclePlay, Loader2, Pencil, Share2, UserRoundCog } from "lucide-react";
 import { api } from "@/lib/api";
 import { useEngine } from "@/lib/ride/engine";
 import { useProfile } from "@/lib/profile";
@@ -16,7 +17,7 @@ import { PlateAlternatives } from "./PlateAlternatives";
 import { PlateCamera } from "./PlateCamera";
 
 
-type Phase = "plate" | "confirm" | "starting" | "unavailable";
+type Phase = "plate" | "confirm" | "starting" | "unavailable" | "resetup";
 
 /**
  * Wake phrase matched (or "Start ride" tapped) → the number plate by camera, by voice or typed →
@@ -65,7 +66,9 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
       driver_language: "kn-IN",
     });
     if (!res.ok) {
-      setPhase("unavailable");
+      // 422 = the server rejected her saved phrases (e.g. set up before the 3-word rule): send her
+      // back to Setup instead of blaming missing keys.
+      setPhase(res.reason === "http_error" && res.status === 422 ? "resetup" : "unavailable");
       return;
     }
     close();
@@ -110,7 +113,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                     className="mt-1.5 w-full rounded-[18px] bg-peach/10 px-4 py-3.5 font-display text-[1.4rem] font-bold tracking-wide uppercase ring-1 ring-peach/20 placeholder:text-peach/40 focus:ring-2 focus:ring-coral focus:outline-none"
                   />
                 </label>
-                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-[18px] bg-peach py-3.5 font-extrabold text-coral-ink disabled:bg-peach/15 disabled:text-peach/40">
+                <button type="submit" disabled={!typedPlate} className="press mt-3 w-full rounded-[18px] bg-peach py-3.5 font-extrabold text-crimson disabled:bg-peach/15 disabled:text-peach/40">
                   Use this number
                 </button>
               </form>
@@ -140,7 +143,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                 <button type="button" onClick={() => setPhase("plate")} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3.5 font-bold ring-1 ring-peach/20">
                   <Pencil aria-hidden className="size-4" /> Change
                 </button>
-                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-coral-ink disabled:opacity-40">
+                <button type="button" onClick={start} disabled={!profile} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-crimson disabled:opacity-40">
                   <Check aria-hidden className="size-5" /> Haan, start
                 </button>
               </div>
@@ -153,6 +156,20 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
             </p>
           )}
 
+          {phase === "resetup" && (
+            <div>
+              <p className="text-lead font-bold">Your saved phrases need updating</p>
+              <p className="mt-1 text-peach/80">Hera now needs a wake phrase and a safe phrase of at least three words each. Set them up again; it takes a minute.</p>
+              <Link
+                href="/app/setup"
+                onClick={close}
+                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-crimson"
+              >
+                <UserRoundCog aria-hidden className="size-5" /> Open Setup
+              </Link>
+            </div>
+          )}
+
           {phase === "unavailable" && (
             <div>
               <p className="text-lead font-bold">The live ride isn&apos;t available yet</p>
@@ -163,7 +180,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                   close();
                   void engine.demo.start();
                 }}
-                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-coral-ink"
+                className="press mt-5 flex w-full items-center justify-center gap-2 rounded-[18px] bg-peach py-3.5 font-extrabold text-crimson"
               >
                 <CirclePlay aria-hidden className="size-5" /> Play the demo ride
               </button>

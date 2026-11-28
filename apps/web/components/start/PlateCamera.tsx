@@ -123,7 +123,7 @@ export function PlateCamera({ onPlate, onClose }: { onPlate: (plate: string) => 
             force.current = true;
             setNote("Reading…");
           }}
-          className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach py-3 font-extrabold text-coral-ink disabled:opacity-50"
+          className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach py-3 font-extrabold text-crimson disabled:opacity-50"
         >
           <ScanText aria-hidden className="size-5" /> Read now
         </button>
