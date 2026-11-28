@@ -12,7 +12,7 @@ import { exitFast, springPop, springSoft } from "@/lib/motion";
  * Quoted → both say yes → a teal "locked" stamp lands with a bounce.
  * Disputed shows the driver's ask against the meter, with three choices in one row.
  */
-export function FareCard({ fare, onChoose }: { fare: FareEvent; onChoose: (choice: FareChoice) => void }) {
+export function FareCard({ fare, onChoose, compact = false }: { fare: FareEvent; onChoose: (choice: FareChoice) => void; compact?: boolean }) {
   const locked = fare.state === "locked";
   const disputed = fare.state === "disputed";
   const amount = locked ? fare.quoted ?? fare.meter : fare.meter;
@@ -25,7 +25,8 @@ export function FareCard({ fare, onChoose }: { fare: FareEvent; onChoose: (choic
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={springSoft}
       className={cn(
-        "relative overflow-hidden rounded-[22px] px-4 py-3 backdrop-blur",
+        "relative overflow-hidden backdrop-blur",
+        compact ? "rounded-[16px] px-3 py-1.5" : "rounded-[22px] px-4 py-3",
         locked ? "bg-teal/15 ring-1 ring-teal/60" : disputed ? "bg-mustard/15 ring-1 ring-mustard/60" : "bg-peach/10 ring-1 ring-peach/20",
       )}
     >
@@ -45,7 +46,7 @@ export function FareCard({ fare, onChoose }: { fare: FareEvent; onChoose: (choic
             initial={{ y: 20, opacity: 0, scale: 0.8 }}
             animate={{ y: 0, opacity: 1, scale: 1, transition: springPop }}
             exit={{ y: -14, opacity: 0, transition: exitFast }}
-            className="font-display text-[2.1rem] leading-none font-extrabold text-peach tabular-nums"
+            className={cn("font-display leading-none font-extrabold text-peach tabular-nums", compact ? "text-[1.55rem]" : "text-[2.1rem]")}
           >
             ₹{amount}
           </motion.p>
@@ -56,7 +57,7 @@ export function FareCard({ fare, onChoose }: { fare: FareEvent; onChoose: (choic
               key="stamp"
               initial={{ scale: 2.2, rotate: -30, opacity: 0 }}
               animate={{ scale: 1, rotate: -8, opacity: 1, transition: springPop }}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-teal text-wine"
+              className={cn("grid shrink-0 place-items-center rounded-full bg-teal text-wine", compact ? "size-8" : "size-11")}
               aria-hidden
             >
               <Lock className="size-5" strokeWidth={2.4} />

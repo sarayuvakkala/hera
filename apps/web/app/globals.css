@@ -222,15 +222,9 @@
   }
 
 
-  /* Leaflet: OSM tiles re-toned to sit in the dark ground; untouched in the light theme. */
-  .leaflet-container { background: var(--color-ink-3); font-family: var(--font-sans); }
-  .hera-tiles { filter: invert(1) hue-rotate(180deg) sepia(0.5) hue-rotate(310deg) saturate(1.6) brightness(0.78) contrast(0.92); }
-  :root[data-theme="light"] .hera-tiles { filter: none; }
-  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hera-tiles { filter: none; } }
-  .leaflet-control-attribution { font-size: 9px !important; background: color-mix(in oklab, var(--color-ink) 70%, transparent) !important; color: var(--color-mute) !important; }
-  .leaflet-control-attribution a { color: var(--color-mute) !important; }
-  .leaflet-tooltip.hera-tip { background: var(--color-ink); color: var(--color-paper); border: 0; border-radius: 6px; font-weight: 700; font-size: 12px; box-shadow: none; padding: 2px 8px; }
-  .leaflet-tooltip.hera-tip::before { display: none; }
+  /* MapLibre: the ride map. Tiles are re-coloured in code (components/map/HeraMap.tsx); this styles its chrome. */
+  .hera-map { background: #1a050d; }
+  /* Attribution is drawn by RideMapInner just above the shelf, where the floating UI can't hide it. */
 
   /* Film grain over the vivid backdrops so the gradients don't band or look flat. */
   .grain-overlay {

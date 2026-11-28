@@ -196,8 +196,9 @@ export function rideReducer(store: RideStore, action: RideAction): RideStore {
 
     case "ride/end":
       if (store.ride.mode === "idle" || store.ride.mode === "ended") return store;
+      // The conversation exists only for the ride: it is dropped here, and was only ever in memory.
       return {
-        ride: { ...store.ride, mode: "ended", endedAt: now, listen: "idle", ask: null, routeAlert: null, connection: "closed" },
+        ride: { ...store.ride, mode: "ended", endedAt: now, listen: "idle", ask: null, routeAlert: null, chips: [], transcripts: [], connection: "closed" },
         log: [...store.log, entry("ride", "Ride ended", now)],
       };
 

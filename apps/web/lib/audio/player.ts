@@ -10,9 +10,12 @@ export interface ClipRequest {
   codec?: Codec | null;
   /** Play the "Translated · AI voice" chime first. */
   chime: boolean;
+  /** Whose words this clip carries, so their avatar lights up while it plays. */
+  who?: "you" | "driver" | null;
 }
 
 type Listener = (playing: boolean) => void;
+type ClipListener = (clip: ClipRequest | null) => void;
 
 /**
  * A strict one-at-a-time Web Audio queue. Translated clips are preceded by a short two-note
@@ -23,6 +26,7 @@ export class AudioQueue {
   private queue: ClipRequest[] = [];
   private running = false;
   private listeners = new Set<Listener>();
+  private clipListeners = new Set<ClipListener>();
 
   /** Call from a user gesture (the first tap) so Safari lets us play later. */
   unlock(): void {
@@ -39,6 +43,12 @@ export class AudioQueue {
   onChange(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Called as each clip starts, and with null when the queue goes quiet. */
+  onClip(listener: ClipListener): () => void {
+    this.clipListeners.add(listener);
+    return () => this.clipListeners.delete(listener);
   }
 
   enqueue(clip: ClipRequest): void {
@@ -75,6 +85,7 @@ export class AudioQueue {
     while (this.queue.length > 0) {
       const clip = this.queue.shift();
       if (!clip) continue;
+      this.clipListeners.forEach((l) => l(clip));
       try {
         if (clip.chime) await this.chime(ctx);
         const buffer = await this.decode(ctx, clip);
@@ -85,6 +96,7 @@ export class AudioQueue {
       }
     }
     this.running = false;
+    this.clipListeners.forEach((l) => l(null));
     this.emit(false);
   }
 
