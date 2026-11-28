@@ -146,6 +146,7 @@ class RouteWatcher:
         stop_radius_m: float = config.STOP_RADIUS_M,
         arrived_radius_m: float = config.ARRIVED_RADIUS_M,
         cooldown_seconds: float = config.ALERT_COOLDOWN_SECONDS,
+        stop_arm_m: float = 0.0,
     ) -> None:
         self._route = route  # None = no route to compare with yet: only long stops are watched
         self._detour_distance_m = detour_distance_m
@@ -154,6 +155,11 @@ class RouteWatcher:
         self._stop_radius_m = stop_radius_m
         self._arrived_radius_m = arrived_radius_m
         self._cooldown_seconds = cooldown_seconds
+        # A long stop is only suspicious once the auto has been underway: waiting at the pickup, or a phone on a desk,
+        # is not "stopped on the way". 0 = count from the first fix.
+        self._stop_arm_m = stop_arm_m
+        self._first_fix: Point | None = None
+        self._underway = stop_arm_m <= 0
 
         self._last_ts: float | None = None
         self._is_off = False
@@ -185,7 +191,11 @@ class RouteWatcher:
                 self.arrived = True
                 return RouteEvent("arrived", ts, off_route_m=off_m)
             detour_due = self._track_detour(off_m, ts, snoozed)
-        stop_due = self._track_stop(point, ts, snoozed)
+        if self._first_fix is None:
+            self._first_fix = point
+        if not self._underway and haversine_m(point, self._first_fix) >= self._stop_arm_m:
+            self._underway = True
+        stop_due = self._track_stop(point, ts, snoozed) and self._underway
 
         # One event per update. If both are due, the detour goes first and the stop follows next tick.
         if detour_due:

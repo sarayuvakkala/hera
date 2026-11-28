@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
@@ -58,6 +58,18 @@ function SetupWizard() {
   const [endText, setEndText] = useState(profile?.endText ?? EXAMPLE_END);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+
+  // When the phone keyboard opens, bring the field being typed in to the middle of the visible area.
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const field = e.target;
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        window.setTimeout(() => field.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+      }
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
   const [problemNote, setProblemNote] = useState<string | null>(null);
   /** Why the server refused her phrases, shown on the step to redo (never in the success message). */
   const [phraseNote, setPhraseNote] = useState<{ step: number; text: string } | null>(null);
@@ -186,7 +198,9 @@ function SetupWizard() {
         </div>
       </div>
 
-      <div className="relative mt-4 min-h-0 flex-1">
+      {/* Scrolls inside itself: with the phone keyboard open there is little height left, and the field being typed in
+          must stay visible above the Next button instead of spilling under it. */}
+      <div className="relative mt-4 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-none">
         <AnimatePresence mode="wait" custom={dir} initial={false}>
           <motion.section
             key={step}

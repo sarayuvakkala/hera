@@ -217,7 +217,7 @@ export function rideReducer(store: RideStore, action: RideAction): RideStore {
       if (!fare) return store;
       if (action.choice === "end_ride") return rideReducer(store, { type: "ride/end", now });
       const amount = action.choice === "accept_quote" ? fare.quoted ?? fare.meter : fare.meter;
-      return applyServerEvent(store, { type: "fare", state: "locked", meter: fare.meter, quoted: amount === fare.meter ? null : amount }, now);
+      return applyServerEvent(store, { type: "fare", state: "locked", meter: fare.meter, quoted: amount === fare.meter ? null : amount, destination: fare.destination ?? null, distance_km: fare.distance_km ?? null }, now);
     }
 
     case "ask/answered":

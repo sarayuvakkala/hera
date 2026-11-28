@@ -70,11 +70,19 @@ async def test_before_she_names_the_place_there_is_no_route_to_be_off():
     assert await drive(ride, wandering) == []
 
 
-async def test_a_long_stop_is_still_noticed_before_the_place_is_known():
+async def test_a_long_stop_is_noticed_once_the_auto_has_been_underway_even_before_the_place_is_known():
     ride = await ride_from(DELHI, places=NoPlaces())
-    still = [DELHI] * 20  # 190 s in one spot
-    seen = await drive(ride, still)
+    moving = [offset_point(DELHI, east_m=i * 60) for i in range(8)]  # 420 m in 70 s
+    seen = await drive(ride, moving + [moving[-1]] * 20)  # then 190 s in one spot
     assert [e["kind"] for e in seen] == ["long_stop"]
+
+
+async def test_waiting_where_the_ride_began_is_not_a_long_stop():
+    """A live test, phone on a desk: 3 minutes in one place asked "Sab theek hai?" and then told her family."""
+    ride = await ride_from(DELHI, places=NoPlaces())
+    assert await drive(ride, [DELHI] * 60) == []  # ten minutes without moving
+    ride = await ride_from(DELHI)  # the demo route is watched too
+    assert await drive(ride, [DELHI] * 60) == []
 
 
 def road(origin, km=5.0):

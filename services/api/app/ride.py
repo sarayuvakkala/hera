@@ -38,7 +38,7 @@ from . import config
 from .alerts import AlertDeliveryError, AlertSink, SosInfo
 from .fare import decide_fare, meter_fare, parse_amount, route_fare
 from .destination import could_be_destination
-from .matching import addressed_to_hera, check_sos, detect_command, is_wake, matches_phrase, parse_yes_no, phrase_score
+from .matching import addressed_to_hera, check_sos, detect_command, is_wake, matches_phrase, parse_yes_no, phrase_score, sound_score
 from .mock_route import MOCK_ROUTE
 from .models import (
     AlertSummary,
@@ -151,6 +151,7 @@ class _Pending:
     kind: Literal["route_check", "fare_confirm", "fare_dispute"]
     deadline: float | None = None
     route_kind: Literal["detour", "long_stop"] | None = None
+    extensions: int = 0  # route_check: times she was given more time because she was speaking
     confirmed: set[str] = field(default_factory=set)  # fare_confirm: who said yes
     quoted: int | None = None  # fare_dispute: what the driver asked for
 
@@ -204,9 +205,10 @@ class Ride:
 
         # With the map lookup on, detours are watched only once the real route is known (she has named the place):
         # before that there is no route to be "off". With it off (tests, offline demo) the demo route is watched.
-        self._watcher = RouteWatcher(self.route if places is None else None)
+        self._watcher = RouteWatcher(self.route if places is None else None, stop_arm_m=config.LONG_STOP_ARM_M)
         self._route_ts: float | None = None  # the latest GPS timestamp (the watcher runs on that clock)
         self._pending: dict[str, _Pending] = {}
+        self._trace: tuple[str, str, VoiceResult | None] | None = None  # (where the last utterance went, its text, who)
         self._sos: _Sos | None = None
         self._played: deque[tuple[float, str]] = deque(maxlen=8)
         self._lock = asyncio.Lock()
@@ -484,9 +486,10 @@ class Ride:
             qid, "route_check", deadline=self.clock() + config.ASK_TIMEOUT_SECONDS, route_kind=kind
         )
         self._log("route_alert", kind)
+        rider_key, driver_key = ("long_stop_rider", "long_stop_driver") if kind == "long_stop" else ("route_check_rider", "route_check_driver")
         events = [_ev(RouteAlertEvent(kind=kind, state="asking"))]
-        events += await self._ask(qid, SYSTEM_LINES["route_check_rider"][self._rider_lang()], self._rider_lang(), cacheable=True)
-        events += await self._say_system("route_check_driver", KN)
+        events += await self._ask(qid, SYSTEM_LINES[rider_key][self._rider_lang()], self._rider_lang(), cacheable=True)
+        events += await self._say_system(driver_key, KN)
         return events
 
     async def _route_ok(self, pending: _Pending) -> list[dict]:
@@ -558,10 +561,18 @@ class Ride:
         self.fare = FareState("quoted", meter)
         qid = self._id("q")
         self._pending["fare_confirm"] = _Pending(qid, "fare_confirm")
-        events = [_ev(FareEvent(state="quoted", meter=meter, quoted=None))]
+        events = [self._fare_event("quoted", meter, None)]
         events += await self._ask(qid, line, self._rider_lang(), cacheable=trip is None)
         events += await self._say(render("fare_quote", KN, meter=meter), KN, cacheable=True)
         return events
+
+    def _fare_event(self, state: str, meter: int, quoted: int | None) -> dict:
+        """Every fare event names the place when it came from the map, so the app never has to remember or guess it."""
+        trip = self.trip
+        return _ev(FareEvent(
+            state=state, meter=meter, quoted=quoted,  # type: ignore[arg-type]
+            destination=trip.destination if trip else None, distance_km=trip.distance_km if trip else None,
+        ))
 
     def _lock_fare(self, amount: int, quoted: int | None) -> list[dict]:
         self.fare = FareState("locked", self.fare.meter, quoted, amount)
@@ -569,7 +580,7 @@ class Ride:
         self._pending.pop("fare_dispute", None)
         self._log("fare_locked", f"fare locked at {amount}")
         # The app shows the locked amount as `quoted` if present, otherwise `meter`.
-        return [_ev(FareEvent(state="locked", meter=self.fare.meter or amount, quoted=quoted))]
+        return [self._fare_event("locked", self.fare.meter or amount, quoted)]
 
     async def _on_quote(self, amount: int) -> list[dict]:
         meter = self.fare.meter
@@ -580,7 +591,7 @@ class Ride:
         self.fare = FareState("disputed", meter, amount)
         self._pending.pop("fare_confirm", None)
         self._pending["fare_dispute"] = _Pending(self._id("q"), "fare_dispute", quoted=amount)
-        events = [_ev(FareEvent(state="disputed", meter=meter, quoted=amount))]
+        events = [self._fare_event("disputed", meter, amount)]
         events += await self._ask(
             self._pending["fare_dispute"].id,
             render("fare_dispute_rider", self._rider_lang(), meter=meter, quoted=amount),
@@ -592,7 +603,26 @@ class Ride:
     # --- one utterance -------------------------------------------------------------
     async def handle_utterance(self, event: UtteranceEvent) -> list[dict]:
         async with self._lock:
-            return await self._utterance(event)
+            self._trace = None
+            events = await self._utterance(event)
+            self._log_trace()
+            return events
+
+    def _mark(self, route: str, text: str, voice: VoiceResult | None) -> None:
+        self._trace = (route, text, voice)
+
+    def _log_trace(self) -> None:
+        """One line per utterance: where it went and the numbers behind that. Never the words themselves."""
+        if self._trace is None:
+            return
+        route, text, voice = self._trace
+        sim = "-" if voice is None or voice.similarity is None else f"{voice.similarity:.2f}"
+        scores = ""
+        if text:
+            safe = f"{phrase_score(text, self.cfg.safe_text):.0f}/{sound_score(text, self.cfg.safe_text):.0f}"
+            end = f"{phrase_score(text, self.cfg.end_text):.0f}/{sound_score(text, self.cfg.end_text):.0f}" if self.cfg.end_text else "-"
+            scores = f" safe(words/sound)={safe} end={end} words={len(text.split())}"
+        log.info("heard: route=%s speaker=%s similarity=%s sos=%s%s", route, voice.speaker if voice else "-", sim, self._sos.phase if self._sos else "-", scores)
 
     async def _utterance(self, event: UtteranceEvent) -> list[dict]:
         if self.state is RideState.ENDED:
@@ -612,6 +642,7 @@ class Ride:
 
         # 1. Hera's own voice coming back through the microphone
         if self._is_echo(text, now):
+            self._mark("echo", "", None)
             return []
 
         voice = VoiceResult("you") if event.source == "hold" else await self.voice.judge(wav, heard)
@@ -620,34 +651,46 @@ class Ride:
         hit = check_sos(text, self.cfg.safe_text)
         if hit:
             if not self._sos_counting() and voice.speaker != "driver" and self._similar_enough(voice, config.SAFE_SIMILARITY_MIN):
+                self._mark("sos", text, voice)
                 return await self._trigger_sos(hit)
+            self._mark("sos_ignored", text, voice)  # said by the driver, too unlike her voice, or an alarm is already counting
             return []
 
         # 3. "Hera cancel" (only in her voice, and only while the countdown runs)
         command = detect_command(text)
         if command is not None:
             if command == "cancel" and self._sos_counting() and self._is_her(voice, config.CANCEL_SIMILARITY_MIN):
+                self._mark("cancel", text, voice)
                 return await self._cancel_sos()
-            return []  # a command to Hera that does nothing now: never translate it to the driver
+            # a command to Hera that does nothing now: never translate it to the driver
+            self._mark(f"{command}_ignored" if command != "cancel" else ("cancel_no_alarm" if not self._sos_counting() else "cancel_voice_unsure"), text, voice)
+            return []
         if addressed_to_hera(text):
+            self._mark("addressed_to_hera", text, voice)
             return []  # e.g. "Hera, don't cancel": talking to Hera, not to the driver
 
         # 4. wake / end phrases
         if self.state is RideState.IDLE:
             if is_wake(text, self.cfg.wake_text) and self._is_her(voice, config.WAKE_SIMILARITY_MIN):
+                self._mark("wake", text, voice)
                 return await self._start()
+            self._mark("idle_ignored", text, voice)
             return []
         if is_wake(text, self.cfg.wake_text) or self._is_end_ride(text):
             if self._is_end_ride(text) and self._is_her(voice, config.WAKE_SIMILARITY_MIN) and not self._sos_counting():
+                self._mark("end", text, voice)
                 return await self._end_ride()
+            self._mark("end_ignored" if self._is_end_ride(text) else "wake_ignored", text, voice)  # not her voice, or an alarm is counting
             return []
 
         # 4b. a question is waiting: is this the answer?
         answered = await self._answer_pending(text, voice)
         if answered is not None:
+            self._mark("answer", text, voice)
             return answered
 
         # 4c. otherwise: translate and speak
+        self._mark("translated", text, voice)
         return await self._translate_and_speak(text, heard, voice, event)
 
     @staticmethod
@@ -669,12 +712,22 @@ class Ride:
         words = len(normalize(text).split())
 
         route = self._pending.get("route_check")
-        if route is not None and voice.speaker == "you" and words <= MAX_ROUTE_ANSWER_WORDS:
-            verdict = parse_yes_no(text, strict=True)
-            if verdict == "yes":
-                return await self._route_ok(route)
-            if verdict == "no":
-                return await self._route_not_ok(route)
+        if route is not None and voice.speaker == "you":
+            if words <= MAX_ROUTE_ANSWER_WORDS:
+                verdict = parse_yes_no(text, strict=True)
+                if verdict == "yes":
+                    return await self._route_ok(route)
+                if verdict == "no":
+                    return await self._route_not_ok(route)
+            if (
+                route.deadline is not None
+                and route.extensions < config.ASK_EXTENSIONS
+                and self._similar_enough(voice, config.SAFE_SIMILARITY_MIN)
+            ):
+                # She is talking (to the driver, say), just not answering: that is not "no answer". One more window.
+                route.deadline += config.ASK_TIMEOUT_SECONDS
+                route.extensions += 1
+                log.info("route check: she is speaking, %d s more to answer", config.ASK_TIMEOUT_SECONDS)
 
         dispute = self._pending.get("fare_dispute")
         if dispute is not None and voice.speaker == "you" and words <= 5:

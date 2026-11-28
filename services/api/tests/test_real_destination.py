@@ -76,6 +76,7 @@ async def test_the_fare_follows_the_real_distance():
     h = await ride_with(places)
     events = await h.say(SAID)
     assert fare_of(events)["meter"] == meter_fare(3.4) == 61  # 36 + 18 x 1.4 km
+    assert (fare_of(events)["destination"], fare_of(events)["distance_km"]) == ("Indiranagar Metro Station", 3.4)
     assert places.asked[0][0] == [ENGLISH, "indiranagar metro jaana hai"]  # her words two ways, from where she is
     assert places.asked[0][1] == (12.9352, 77.6245)
 
@@ -320,3 +321,18 @@ async def test_a_place_not_found_during_a_correction_asks_again_and_keeps_nothin
     events = await h.say(SECOND)
     assert h.ride.fare.stage == "none" and h.ride.trip is None
     assert all(e["type"] != "fare" for e in events)
+
+
+async def test_the_fare_event_names_no_place_when_the_demo_route_is_used():
+    h = await started()
+    event = fare_of(await h.say(SAID))
+    assert event["meter"] == 126 and event["destination"] is None and event["distance_km"] is None
+
+
+async def test_the_place_stays_on_the_fare_event_when_it_is_disputed_and_locked():
+    h = await ride_with(FakePlaces(trip(3.4)))
+    await h.say(SAID)
+    disputed = fare_of(await h.say("500 ರೂಪಾಯಿ ಆಗುತ್ತೆ ಮೇಡಂ.", KN))
+    assert disputed["state"] == "disputed" and disputed["destination"] == "Indiranagar Metro Station" and disputed["distance_km"] == 3.4
+    locked = fare_of(await h.say("मीटर से चलिए", HI))
+    assert locked["state"] == "locked" and locked["destination"] == "Indiranagar Metro Station"

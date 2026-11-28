@@ -75,13 +75,17 @@ FARE_BASE_KM = 2
 FARE_PER_KM_RUPEES = 18
 FARE_TOLERANCE_RUPEES = 0  # a quote above the meter by more than this is a dispute
 
+LONG_STOP_ARM_M = 200  # "stopped for a long time" counts only once the auto has gone this far from where it started
+ASK_EXTENSIONS = 1  # a check-in question: if she is speaking (just not answering), wait one more ASK_TIMEOUT_SECONDS
+
+
 # --- Where she is going (OpenStreetMap, no key; see places.py) -----------
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving"
 PLACES_USER_AGENT = "HeraHackathonDemo/1.0"  # the public servers ask for a name for the app: no personal details
 PLACES_TIMEOUT_SECONDS = 4.0  # per request
 NOMINATIM_MIN_INTERVAL_SECONDS = 1.1  # the public Nominatim server allows one request a second, from everyone using this server
-PLACES_TOTAL_SECONDS = 6.0  # all lookups for one destination; slower than this and the demo route is used
+PLACES_TOTAL_SECONDS = 10.0  # all lookups for one destination; slower than this and the demo route is used
 PLACES_SEARCH_RADIUS_DEG = 0.4  # looks about 45 km each way around her
 PLACES_MAX_KM = 60.0  # a place farther than this is not an auto ride: treat as not found
 PLACES_WELL_KNOWN = 0.3  # OpenStreetMap's own importance score: at or above this, the best-known match wins over the nearest

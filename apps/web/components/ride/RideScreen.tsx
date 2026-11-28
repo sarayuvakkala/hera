@@ -159,7 +159,7 @@ function ActiveRide() {
     if (ride.transcripts.length === 0) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     lastBubble.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "end" });
-  }, [ride.transcripts.length]);
+  }, [ride.transcripts.length, ride.ask, ride.routeAlert]);
 
   const endRide = () => {
     engine.endRide();
@@ -231,10 +231,11 @@ function ActiveRide() {
       </section>
 
       <div className="relative z-10 shrink-0">
-        {/* The check-in floats above the dock so it can't scroll out of sight. */}
+        {/* The check-in sits above the dock, in the layout (not floating): the conversation above it gets shorter and
+            scrolls, so a question never covers what was just said. */}
         <AnimatePresence initial={false}>
           {(ride.routeAlert || ride.ask) && (
-            <motion.div key="route" className="absolute inset-x-3 bottom-full pb-2" exit={{ opacity: 0, y: 40, transition: exitFast }}>
+            <motion.div key="route" className="px-3 pb-2" exit={{ opacity: 0, height: 0, transition: exitFast }}>
               <RouteAlertCard
                 alert={ride.routeAlert}
                 ask={ride.ask}
