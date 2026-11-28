@@ -42,15 +42,23 @@ export interface HealthResponse {
 /** POST /setup/enroll (multipart: clips[] = 3 wav files, consent = true) */
 export interface EnrollResponse {
   voiceprint: string | null;
+  /** Always null: no voice is saved at the speech provider. */
   voice_id: string | null;
   cloning: "ok" | "unavailable";
+  /**
+   * Her cloning sample (base64 WAV, about 10 s). Keep it on her phone (IndexedDB) and send it back in
+   * every POST /ride/start with clone_consent. Null when cloning is unavailable.
+   */
+  voice_sample: string | null;
 }
 
-/** POST /setup/phrases (multipart: wake[] = 3 wav, safe[] = 3 wav, voiceprint) */
+/** POST /setup/phrases (multipart: wake[] = 3 wav, safe[] = 3 wav, end[] = 3 wav (optional), voiceprint) */
 export interface PhrasesResponse {
   accepted: boolean;
   wake_text: string | null;
   safe_text: string | null;
+  /** Her own end-of-ride phrase; null if she did not record one. */
+  end_text: string | null;
   reason: "too_short" | "too_similar" | "not_consistent" | null;
 }
 
@@ -73,16 +81,17 @@ export interface RideStartRequest {
   contacts: Contact[];
   wake_text: string;
   safe_text: string;
+  /** Her own end-of-ride phrase (optional: without it the built-in words end the ride). */
+  end_text?: string | null;
   voiceprint: string | null;
   voice_id: string | null;
+  /** From /setup/enroll. Used only together with clone_consent. Only HER voice is ever cloned. */
+  voice_sample?: string | null;
+  /** The consent tick from setup. */
+  clone_consent?: boolean;
   plate: string;
   origin: LatLng;
   driver_language: "kn-IN";
-  /**
-   * Neutral voice for the driver's lines when cloning is off or too slow.
-   * Agreed with Sarayu on 27 Nov; optional until it lands in PRD section 9 and models.py.
-   */
-  neutral_voice?: string | null;
 }
 
 export interface Announcement {
@@ -275,12 +284,32 @@ export interface DemoScriptEntry {
   event: ServerEvent;
 }
 
+/** What Hera would say, as text (the live server sends play_audio with audio). Optional to render. */
+export interface DemoCaption {
+  at: number;
+  id: string;
+  speaker: "hera" | Speaker;
+  lang: string;
+  text: string;
+  label: string;
+  target: "speaker" | "earphone";
+  voice: Voice;
+  audio_url: string | null;
+}
+
+export interface DemoSummary extends RideEndResponse {
+  at: number;
+}
+
 export interface DemoScript {
   title: string;
   placeholder?: boolean;
   note?: string;
   duration_s: number;
+  /** Only `{at, event}` entries: every one has an `event`. */
   events: DemoScriptEntry[];
+  captions?: DemoCaption[];
+  summary?: DemoSummary | null;
   /** Added by the API; relative to the API base URL. */
   audio_base_url?: string;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Check, Route, Timer, X } from "lucide-react";
+import { Check, MessageCircleQuestion, Route, Timer, X } from "lucide-react";
 import type { AskUserEvent, RouteAlertEvent } from "@/lib/contract";
 import { springPop, springSoft } from "@/lib/motion";
 
@@ -19,8 +19,10 @@ export function RouteAlertCard({
   ask: AskUserEvent | null;
   onAnswer?: (ok: boolean) => void;
 }) {
-  const Icon = alert?.kind === "long_stop" ? Timer : Route;
-  const heading = alert?.kind === "long_stop" ? "Stopped for a while" : "Route changed";
+  // A question with no route alert behind it (for example "is the fare OK?") must not say "Route changed".
+  const aboutRoute = alert !== null;
+  const Icon = !aboutRoute ? MessageCircleQuestion : alert?.kind === "long_stop" ? Timer : Route;
+  const heading = !aboutRoute ? "Hera has a question" : alert?.kind === "long_stop" ? "Stopped for a while" : "Route changed";
   const prompt = ask?.prompt_text ?? (alert?.kind === "long_stop" ? "Gaadi kaafi der se ruki hai. Sab theek hai?" : "Raasta badal gaya hai. Sab theek hai?");
 
   return (

@@ -160,9 +160,9 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       clearDemo();
       setDemoSource(source);
       setDemoPlaying(true);
-      demoHasAudio.current = script.events.some((e) => e.event.type === "play_audio");
+      demoHasAudio.current = script.events.some((e) => e.event?.type === "play_audio");
       for (const { at, event } of script.events) {
-        if (!isServerEvent(event)) continue;
+        if (!isServerEvent(event)) continue; // also skips any entry that has no `event`
         demoTimers.current.push(window.setTimeout(() => handle(event), Math.max(0, at * 1000)));
       }
       demoTimers.current.push(window.setTimeout(() => setDemoPlaying(false), (script.duration_s + 0.5) * 1000));

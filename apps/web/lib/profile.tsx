@@ -10,14 +10,16 @@ import type { Contact, PassengerLang } from "./contract";
 export interface Profile {
   language: PassengerLang;
   contacts: Contact[];
-  /** Sarvam neutral voice for the driver's lines when cloning is off or slow. */
-  neutralVoice: string;
   consent: boolean;
   voiceprint: string | null;
   voiceId: string | null;
+  /** Her cloning sample from /setup/enroll. Only her voice is copied; the driver's never is. */
+  voiceSample?: string | null;
   cloning: "ok" | "unavailable";
   wakeText: string;
   safeText: string;
+  /** Her own end-of-ride phrase (older saved profiles do not have one). */
+  endText?: string | null;
   /** False when the server couldn't verify her recordings (offline / not built yet). */
   verified: boolean;
   updatedAt: number;
@@ -101,8 +103,9 @@ export function useProfile(): ProfileState {
 }
 
 /** Example phrases from the PRD, used as placeholders and in the demo. */
-export const EXAMPLE_WAKE = "Chalo Meera";
-export const EXAMPLE_SAFE = "Amma, main dus minute mein pahunch jaungi";
+export const EXAMPLE_WAKE = "Chalo Meera ride shuru karo";
+export const EXAMPLE_SAFE = "Amma, kal neeli saree dhulwa dena";
+export const EXAMPLE_END = "Shaam ko chai peene chalenge";
 
 export function contactNames(contacts: Contact[]): string {
   const names = contacts.map((c) => c.label.trim()).filter(Boolean);
