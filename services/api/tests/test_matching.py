@@ -402,3 +402,45 @@ def test_speech_addressed_to_hera(text):
 @pytest.mark.parametrize("text", ["turn left here", "cancel the order", "I need help finding it", "Hera", "", "सीधे चलिए"])
 def test_ordinary_speech_is_not_addressed_to_hera(text):
     assert not addressed_to_hera(text)
+
+
+# --- matching by sound: real speech is misheard word by word -------------------------------------
+from app.matching import sound_score  # noqa: E402
+
+MISHEARD = [  # what the speech-to-text really returns for one spoken "Amma main start hui"
+    "अम्मा मैं स्टार्ट हुई", "Amma main start hui", "मॉम एंड स्टार्ट हुई", "Amen start hui", "Amma mein starthui",
+]
+
+
+@pytest.mark.parametrize("heard", MISHEARD)
+def test_a_misheard_take_of_a_short_phrase_still_matches_by_sound(heard):
+    assert matches_phrase(heard, "Amma mein start hui") is True
+
+
+def test_takes_misheard_word_by_word_are_accepted_as_one_phrase_at_setup():
+    result = validate_enrollment(
+        ["अम्मा मैं स्टार्ट हुई", "मॉम एंड स्टार्ट हुई", "Amma mein starthui"],
+        three(SAFE),
+    )
+    assert result.accepted, result.detail
+
+
+@pytest.mark.parametrize("sentence", [
+    "main das minute mein pahunch jaungi", "mujhe indiranagar metro jaana hai", "bhaiya meter se chalo",
+    "kitna hua bhaiya", "amma main aa rahi hoon", "start the ride please", "मौसम आज बहुत अच्छा है", "ಟ್ರಾಫಿಕ್ ಇಲ್ಲ",
+])
+def test_unrelated_sentences_never_match_a_phrase_by_sound(sentence):
+    for phrase in ("chalo meera ride shuru karo", "amma kal neeli saree dhulwa dena", "Amma mein start hui", "shaam ko chai peene chalenge"):
+        assert matches_phrase(sentence, phrase) is False, (sentence, phrase, sound_score(sentence, phrase))
+
+
+def test_a_short_skeleton_or_a_script_with_no_sound_key_never_matches_by_sound():
+    assert sound_score("aa oo ee", "aa oo ee") == 0.0  # no consonants to compare
+    assert sound_score("ಇಲ್ಲಿ ನಿಲ್ಲಿಸಿ ಬೇಗ", "ಇಲ್ಲಿ ನಿಲ್ಲಿಸಿ ಬೇಗ") == 0.0  # Kannada script: exact word matching only
+
+
+def test_two_different_phrases_do_not_agree_by_sound():
+    from app import config
+    from app.matching import _agree
+
+    assert _agree("chalo meera ride shuru karo", "amma kal neeli saree dhulwa dena") < config.PHRASE_MATCH_MIN

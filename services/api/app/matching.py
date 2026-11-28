@@ -118,10 +118,35 @@ def phrase_score(utterance: str, phrase: str) -> float:
     return 100.0 * best / len(p)
 
 
+def _skeleton(words: Sequence[str]) -> str:
+    """The consonants of all the words run together: spelling, script and where the spaces fall do not matter."""
+    return "".join(phonetic_key(w) for w in words)
+
+
+def sound_score(utterance: str, phrase: str) -> float:
+    """0-100: how much the consonant skeleton of the phrase resembles the best stretch of the utterance.
+
+    Real speech is misheard word by word ("Amma main" as "Mom and", "start hui" as "starthui"), which the
+    word-by-word phrase_score punishes hard on a short phrase. The skeleton of the whole phrase barely moves.
+    Phrases with no sound key (Kannada script) and very short skeletons never score here.
+    """
+    words, heard = _words(phrase), _words(utterance)
+    target = _skeleton(words)
+    if len(target) < config.SOUND_MIN_LETTERS or not heard:
+        return 0.0
+    best = 0.0
+    for size in range(max(1, len(words) - 1), len(words) + 3):
+        for start in range(max(1, len(heard) - size + 1)):
+            chunk = _skeleton(heard[start : start + size])
+            if chunk:
+                best = max(best, fuzz.ratio(target, chunk))
+    return best
+
+
 def matches_phrase(utterance: str, phrase: str, minimum: float = config.PHRASE_MATCH_MIN) -> bool:
     if len(_words(phrase)) < config.PHRASE_MIN_WORDS:
         return False  # too short to be a safe trigger: refuse to match rather than fire on a word
-    return phrase_score(utterance, phrase) >= minimum
+    return phrase_score(utterance, phrase) >= minimum or sound_score(utterance, phrase) >= config.SOUND_MATCH_MIN
 
 
 # --- "Hera help" / "Hera cancel" --------------------------------------------
@@ -341,7 +366,10 @@ def _fail(reason: Reason, cause: str, field: Field, detail: str) -> PhraseValida
 
 
 def _agree(a: str, b: str) -> float:
-    return min(phrase_score(a, b), phrase_score(b, a))
+    """How well two recordings of one phrase agree: by words, or (new) by sound when words were misheard."""
+    by_words = min(phrase_score(a, b), phrase_score(b, a))
+    by_sound = min(sound_score(a, b), sound_score(b, a))
+    return max(by_words, by_sound if by_sound >= config.SOUND_MATCH_MIN else 0.0)
 
 
 def _canonical(norms: Sequence[str]) -> str:
