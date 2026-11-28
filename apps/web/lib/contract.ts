@@ -336,6 +336,10 @@ export interface DemoScript {
 export const WAKE_SIMILARITY_MIN = 0.75;
 export const SAFE_SIMILARITY_MIN = 0.6;
 export const CANCEL_SIMILARITY_MIN = 0.8;
+/** Her own end-of-ride phrase: its own bar, lower than the wake phrase's (ending a ride is low risk). */
+export const END_SIMILARITY_MIN = 0.6;
+/** Cancelling the alarm by saying the safe phrase again: not in the first seconds, at the SAFE bar. */
+export const SOS_CANCEL_MIN_DELAY_SECONDS = 3;
 export const UNCLEAR_BAND = [0.6, 0.75] as const;
 export const PHRASE_MATCH_MIN = 80;
 

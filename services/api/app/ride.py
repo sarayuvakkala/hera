@@ -650,10 +650,18 @@ class Ride:
         # 2. the silent alarm. Whatever happens, her safe phrase is never translated to the driver.
         hit = check_sos(text, self.cfg.safe_text)
         if hit:
-            if not self._sos_counting() and voice.speaker != "driver" and self._similar_enough(voice, config.SAFE_SIMILARITY_MIN):
+            if self._sos_counting():
+                # Her safe phrase again, in her verified voice, after the first few seconds: cancel. ("Hera help" never cancels.)
+                waited = self.clock() - self._sos.info.at  # type: ignore[union-attr]
+                if hit == "safe_phrase" and waited >= config.SOS_CANCEL_MIN_DELAY_SECONDS and self._is_her(voice, config.SAFE_SIMILARITY_MIN):
+                    self._mark("cancel_by_safe_phrase", text, voice)
+                    return await self._cancel_sos()
+                self._mark("sos_ignored", text, voice)  # an alarm is already counting
+                return []
+            if voice.speaker != "driver" and self._similar_enough(voice, config.SAFE_SIMILARITY_MIN):
                 self._mark("sos", text, voice)
                 return await self._trigger_sos(hit)
-            self._mark("sos_ignored", text, voice)  # said by the driver, too unlike her voice, or an alarm is already counting
+            self._mark("sos_ignored", text, voice)  # said by the driver, or too unlike her voice
             return []
 
         # 3. "Hera cancel" (only in her voice, and only while the countdown runs)
@@ -677,7 +685,7 @@ class Ride:
             self._mark("idle_ignored", text, voice)
             return []
         if is_wake(text, self.cfg.wake_text) or self._is_end_ride(text):
-            if self._is_end_ride(text) and self._is_her(voice, config.WAKE_SIMILARITY_MIN) and not self._sos_counting():
+            if self._is_end_ride(text) and self._is_her(voice, config.END_SIMILARITY_MIN) and not self._sos_counting():
                 self._mark("end", text, voice)
                 return await self._end_ride()
             self._mark("end_ignored" if self._is_end_ride(text) else "wake_ignored", text, voice)  # not her voice, or an alarm is counting
