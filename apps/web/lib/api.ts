@@ -15,7 +15,24 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:800
 
 export type ApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; reason: "offline" | "not_implemented" | "http_error" | "bad_response"; status?: number };
+  | {
+      ok: false;
+      reason: "offline" | "not_implemented" | "http_error" | "bad_response";
+      status?: number;
+      /** The server's error code, e.g. "voice_unreliable" or "key_not_set" (from {detail: {code}}). */
+      code?: string;
+    };
+
+/** The `{detail: {code}}` of an HTTP error body, if there is one. */
+async function errorCode(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { detail?: { code?: unknown } | string };
+    const code = typeof body.detail === "object" && body.detail !== null ? body.detail.code : undefined;
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Fetch JSON from the API without ever throwing. The app must keep working with no backend,
@@ -29,7 +46,7 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = 8000): P
     return { ok: false, reason: "offline" };
   }
   if (res.status === 501) return { ok: false, reason: "not_implemented", status: 501 };
-  if (!res.ok) return { ok: false, reason: "http_error", status: res.status };
+  if (!res.ok) return { ok: false, reason: "http_error", status: res.status, code: await errorCode(res) };
   try {
     return { ok: true, data: (await res.json()) as T };
   } catch {

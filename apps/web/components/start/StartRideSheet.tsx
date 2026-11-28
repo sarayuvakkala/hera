@@ -51,12 +51,14 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
       contacts: profile.contacts,
       wake_text: profile.wakeText,
       safe_text: profile.safeText,
+      end_text: profile.endText ?? null,
       voiceprint: profile.voiceprint,
       voice_id: profile.voiceId,
+      voice_sample: profile.voiceSample ?? null,
+      clone_consent: profile.consent,
       plate,
       origin: MOCK_ROUTE[0] ?? { lat: 12.9756, lng: 77.6066 },
       driver_language: "kn-IN",
-      neutral_voice: profile.neutralVoice,
     });
     if (!res.ok) {
       setPhase("unavailable");

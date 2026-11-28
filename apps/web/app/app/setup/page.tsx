@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2, ShieldCheck, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import type { PassengerLang } from "@/lib/contract";
-import { EXAMPLE_SAFE, EXAMPLE_WAKE, useProfile, type Profile } from "@/lib/profile";
-import { DEFAULT_DRIVER_VOICE, DRIVER_VOICES, PREVIEW_LINE } from "@/lib/voices";
-import { base64WavToBlob, previewVoice } from "@/lib/audio/preview";
+import { EXAMPLE_END, EXAMPLE_SAFE, EXAMPLE_WAKE, useProfile, type Profile } from "@/lib/profile";
+import { base64WavToBlob } from "@/lib/audio/preview";
+import { endProblem, safeProblem, wakeProblem } from "@/lib/phrase-rules";
 import { ClipRecorder } from "@/components/setup/ClipRecorder";
 import { cn } from "@/lib/cn";
-import { easeInExpo, popItem, springGlide, springPop, springSoft, stagger } from "@/lib/motion";
+import { easeInExpo, springGlide, springPop, springSoft } from "@/lib/motion";
 
 const READING: Record<PassengerLang, string[]> = {
   "hi-IN": [
@@ -26,21 +26,12 @@ const READING: Record<PassengerLang, string[]> = {
   ],
 };
 
-const STEPS = ["Language", "Contacts", "Driver's voice", "Your voice", "Wake phrase", "Safe phrase", "Save"] as const;
-
-function words(text: string) {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean);
-}
-
-/** Same checks the server does (PRD step 1), so she hears about problems before uploading. */
-function phraseProblem(wake: string, safe: string): string | null {
-  if (words(wake).length < 2) return "Make the wake phrase at least two words, like “Chalo Meera”.";
-  if (words(safe).length < 3) return "Make the safe phrase at least three words, so it can't be said by accident.";
-  const a = new Set(words(wake));
-  const overlap = words(safe).filter((w) => a.has(w)).length / Math.max(1, a.size);
-  if (overlap > 0.6) return "The two phrases are too alike. Pick a safe phrase that sounds different.";
-  return null;
-}
+const STEPS = ["Language", "Contacts", "Your voice", "Wake phrase", "Safe phrase", "End phrase", "Save"] as const;
+// Step numbers, so a rejected recording can send her back to the right screen.
+const VOICE_STEP = 2;
+const WAKE_STEP = 3;
+const SAFE_STEP = 4;
+const END_STEP = 5;
 
 export default function SetupPage() {
   const { loaded } = useProfile();
@@ -56,25 +47,28 @@ function SetupWizard() {
   const [dir, setDir] = useState(1);
   const [language, setLanguage] = useState<PassengerLang>(profile?.language ?? "hi-IN");
   const [contacts, setContacts] = useState<string[]>(profile?.contacts.map((c) => c.label) ?? ["", ""]);
-  const [voice, setVoice] = useState(profile?.neutralVoice ?? DEFAULT_DRIVER_VOICE);
-  const [previewNote, setPreviewNote] = useState<string | null>(null);
   const [consent, setConsent] = useState(profile?.consent ?? false);
   const [reading, setReading] = useState<string[]>([]);
   const [wake, setWake] = useState<string[]>([]);
   const [safe, setSafe] = useState<string[]>([]);
+  const [end, setEnd] = useState<string[]>([]);
   const [wakeText, setWakeText] = useState(profile?.wakeText ?? EXAMPLE_WAKE);
   const [safeText, setSafeText] = useState(profile?.safeText ?? EXAMPLE_SAFE);
+  const [endText, setEndText] = useState(profile?.endText ?? EXAMPLE_END);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [problemNote, setProblemNote] = useState<string | null>(null);
 
-  const problem = phraseProblem(wakeText, safeText);
+  const wakeIssue = wakeProblem(wakeText);
+  const safeIssue = safeProblem(wakeText, safeText);
+  const endIssue = endProblem(wakeText, safeText, endText);
   const canNext = [
     true,
     contacts.filter((c) => c.trim()).length >= 1,
-    !!voice,
     consent && reading.length >= 3,
-    wake.length >= 3 && !!wakeText.trim(),
-    safe.length >= 3 && !!safeText.trim() && !problem,
+    wake.length >= 3 && !wakeIssue,
+    safe.length >= 3 && !safeIssue,
+    end.length >= 3 && !endIssue,
     true,
   ][step];
 
@@ -87,9 +81,11 @@ function SetupWizard() {
     setSaving(true);
     let voiceprint: string | null = null;
     let voiceId: string | null = null;
+    let voiceSample: string | null = null;
     let cloning: Profile["cloning"] = "unavailable";
     let finalWake = wakeText.trim();
     let finalSafe = safeText.trim();
+    let finalEnd = endText.trim();
     let verified = false;
 
     const enrollForm = new FormData();
@@ -99,43 +95,60 @@ function SetupWizard() {
     if (enrolled.ok) {
       voiceprint = enrolled.data.voiceprint;
       voiceId = enrolled.data.voice_id;
+      voiceSample = enrolled.data.voice_sample ?? null;
       cloning = enrolled.data.cloning;
+    } else if (enrolled.status === 422 && ["voice_unreliable", "recording_too_short", "bad_audio"].includes(enrolled.code ?? "")) {
+      // The server heard her three readings and they are not usable: read them again, not "saved anyway".
+      setSaving(false);
+      setReading([]);
+      setResult(null);
+      setProblemNote(
+        enrolled.code === "voice_unreliable"
+          ? "Hera couldn't tell your voice apart from other voices. Read the three sentences again, a little slower, in a quiet place."
+          : "One of the readings was too short or unclear. Read the three sentences again.",
+      );
+      setDir(-1);
+      setStep(VOICE_STEP);
+      return;
     }
 
     const phraseForm = new FormData();
     wake.forEach((b64, i) => phraseForm.append("wake", base64WavToBlob(b64), `wake_${i + 1}.wav`));
     safe.forEach((b64, i) => phraseForm.append("safe", base64WavToBlob(b64), `safe_${i + 1}.wav`));
+    end.forEach((b64, i) => phraseForm.append("end", base64WavToBlob(b64), `end_${i + 1}.wav`));
     if (voiceprint) phraseForm.append("voiceprint", voiceprint);
     const phrases = await api.phrases(phraseForm);
     if (phrases.ok && !phrases.data.accepted) {
       setSaving(false);
       setResult(
         phrases.data.reason === "too_similar"
-          ? "Hera heard two phrases that sound too alike. Record a different safe phrase."
+          ? "Hera heard two phrases that sound too alike, or one is like everyday talk. Record a different safe or end phrase."
           : phrases.data.reason === "too_short"
             ? "One phrase was too short. Use at least three words."
             : "The three takes didn't match. Say the phrase the same way each time.",
       );
       setDir(-1);
-      setStep(phrases.data.reason === "too_similar" ? 5 : 4);
+      setStep(phrases.data.reason === "too_similar" ? END_STEP : WAKE_STEP);
       return;
     }
     if (phrases.ok) {
       finalWake = phrases.data.wake_text ?? finalWake;
       finalSafe = phrases.data.safe_text ?? finalSafe;
+      finalEnd = phrases.data.end_text ?? finalEnd;
       verified = enrolled.ok;
     }
 
     await save({
       language,
       contacts: contacts.map((label) => ({ label: label.trim() })).filter((c) => c.label),
-      neutralVoice: voice,
       consent,
       voiceprint,
       voiceId,
+      voiceSample,
       cloning,
       wakeText: finalWake,
       safeText: finalSafe,
+      endText: finalEnd,
       verified,
       updatedAt: Date.now(),
     });
@@ -235,81 +248,53 @@ function SetupWizard() {
               </>
             )}
 
-            {step === 2 && (
-              <>
-                <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">How should the driver sound?</h1>
-                <p className="mt-1.5 text-[0.95rem] leading-snug text-peach/75">
-                  Hera tries his own voice first. If that&apos;s slow or he says no, you hear this one.
-                </p>
-                <motion.ul className="mt-4 grid gap-2" initial="hidden" animate="show" variants={{ show: { transition: stagger(0.05) } }}>
-                  {DRIVER_VOICES.map((v) => (
-                    <motion.li key={v.id} variants={popItem} className={cn("flex items-center gap-3 rounded-[18px] p-2.5 ring-1 backdrop-blur", voice === v.id ? "bg-coral/20 ring-coral" : "bg-peach/10 ring-peach/20")}>
-                      <button type="button" onClick={() => setVoice(v.id)} aria-pressed={voice === v.id} className="flex flex-1 items-center gap-3 text-left">
-                        <span className={cn("grid size-6 place-items-center rounded-full ring-2", voice === v.id ? "bg-coral ring-coral" : "ring-peach/30")}>
-                          {voice === v.id && <Check aria-hidden className="size-4 text-wine" strokeWidth={3} />}
-                        </span>
-                        <span>
-                          <span className="block font-bold text-cream">{v.name}</span>
-                          <span className="block text-[0.85rem] text-peach/60">{v.style}</span>
-                        </span>
-                      </button>
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.85 }}
-                        transition={springPop}
-                        onClick={async () => {
-                          const how = await previewVoice(v.id, PREVIEW_LINE);
-                          setPreviewNote(how === "sample" ? null : how === "device" ? "No Sarvam sample on the server yet, so this preview uses your phone's own Hindi voice." : "This browser can't play a preview.");
-                        }}
-                        className="flex items-center gap-1.5 rounded-full bg-peach/15 px-3 py-2 text-[0.82rem] font-bold text-peach"
-                        aria-label={`Preview ${v.name}`}
-                      >
-                        <Volume2 aria-hidden className="size-4" /> Preview
-                      </motion.button>
-                    </motion.li>
-                  ))}
-                </motion.ul>
-                {previewNote && <p className="mt-2 text-[0.82rem] leading-snug text-peach/60">{previewNote}</p>}
-              </>
-            )}
-
-            {step === 3 && (
+            {step === VOICE_STEP && (
               <>
                 <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">Read three sentences</h1>
                 <p className="mt-1.5 text-[0.95rem] leading-snug text-peach/75">About 20 seconds, so Hera knows it&apos;s you.</p>
                 <label className="mt-3 flex items-start gap-3 rounded-[20px] bg-peach/10 p-3 ring-1 ring-peach/20 backdrop-blur">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--color-coral)]" />
                   <span className="text-[0.85rem] leading-snug text-peach/80">
-                    <span className="font-bold text-cream">I agree to voice copying for my rides.</span> My voiceprint stays on this phone. My voice copy only plays on this phone&apos;s speaker.
+                    <span className="font-bold text-cream">I agree to Hera copying my voice.</span> Only my own voice is copied, to speak for me in Kannada. The driver&apos;s voice is never copied. My voiceprint and voice sample stay on this phone.
                   </span>
                 </label>
+                {problemNote && (
+                  <p role="alert" className="mt-2 text-[0.85rem] text-mustard">
+                    {problemNote}
+                  </p>
+                )}
                 <div className={cn("mt-3 transition-opacity", !consent && "pointer-events-none opacity-40")} aria-disabled={!consent}>
-                  <ClipRecorder takes={3} clips={reading} onChange={setReading} prompt={READING[language][Math.min(reading.length, 2)]} promptLang={language.slice(0, 2)} />
+                  <ClipRecorder takes={3} clips={reading} onChange={(clips) => { setReading(clips); setProblemNote(null); }} prompt={READING[language][Math.min(reading.length, 2)]} promptLang={language.slice(0, 2)} />
                 </div>
               </>
             )}
 
-            {step === 4 && (
+            {step === WAKE_STEP && (
               <>
                 <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">Your wake phrase</h1>
                 <p className="mt-1.5 text-[0.95rem] leading-snug text-peach/75">Say it when you get in. Only your voice starts a ride.</p>
                 <PhraseField label="Wake phrase" value={wakeText} onChange={setWakeText} />
+                {wakeIssue && (
+                  <p role="alert" className="mt-2 text-[0.85rem] text-mustard">
+                    {wakeIssue}
+                  </p>
+                )}
                 <div className="mt-3">
                   <ClipRecorder takes={3} clips={wake} onChange={setWake} prompt={`“${wakeText || EXAMPLE_WAKE}”`} promptLang="hi" />
                 </div>
               </>
             )}
 
-            {step === 5 && (
+            {step === SAFE_STEP && (
               <>
                 <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">Your secret safe phrase</h1>
                 <p className="mt-1.5 text-[0.95rem] leading-snug text-peach/75">
                   Sounds like normal talk. Saying it quietly alerts your family; the screen never changes.
                 </p>
                 <PhraseField label="Safe phrase" value={safeText} onChange={setSafeText} />
-                {problem && (
+                {safeIssue && (
                   <p role="alert" className="mt-2 text-[0.85rem] text-mustard">
-                    {problem}
+                    {safeIssue}
                   </p>
                 )}
                 <div className="mt-3">
@@ -318,17 +303,35 @@ function SetupWizard() {
               </>
             )}
 
-            {step === 6 && (
+            {step === END_STEP && (
+              <>
+                <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">Your end-of-ride phrase</h1>
+                <p className="mt-1.5 text-[0.95rem] leading-snug text-peach/75">Say it when you reach, to end the ride. Only your voice ends it.</p>
+                <PhraseField label="End phrase" value={endText} onChange={setEndText} />
+                {endIssue && (
+                  <p role="alert" className="mt-2 text-[0.85rem] text-mustard">
+                    {endIssue}
+                  </p>
+                )}
+                <div className="mt-3">
+                  <ClipRecorder takes={3} clips={end} onChange={setEnd} prompt={`“${endText || EXAMPLE_END}”`} promptLang="hi" />
+                </div>
+              </>
+            )}
+
+            {step === STEPS.length - 1 && (
               <>
                 <h1 id="step-title" className="font-display text-[clamp(1.5rem,7vw,1.85rem)] leading-[1.08] font-extrabold text-peach">{result ? "All set" : "Save to this phone"}</h1>
                 <ul className="mt-4 grid gap-1.5 rounded-[22px] bg-peach/10 p-4 text-[1rem] text-cream ring-1 ring-peach/20">
                   <li>Language: {language === "hi-IN" ? "Hindi" : "English"}</li>
                   <li>Contacts: {contacts.filter((c) => c.trim()).join(", ") || "none"}</li>
-                  <li>Driver&apos;s voice: {DRIVER_VOICES.find((v) => v.id === voice)?.name}</li>
                   <li>
                     Wake phrase: <span lang="hi">“{wakeText}”</span>
                   </li>
                   <li>Safe phrase: hidden</li>
+                  <li>
+                    End phrase: <span lang="hi">“{endText}”</span>
+                  </li>
                 </ul>
                 {result && (
                   <motion.p initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={springPop} role="status" className="mt-4 flex gap-2 rounded-[20px] bg-teal/15 p-4 font-bold text-teal ring-1 ring-teal/50">
