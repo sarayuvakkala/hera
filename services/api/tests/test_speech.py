@@ -308,3 +308,63 @@ def test_system_lines_are_spoken_and_unknown_ones_rejected(tmp_path):
     codec, code = run(go())
     assert codec == "mp3"
     assert code == "unknown_line"
+
+
+# --- human-sounding voices for translated sentences -----------------------------------------------------------------------
+def tts_service(seen, monkeypatch=None):
+    def handler(request):
+        import json
+
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"audios": [base64.b64encode(b"AUDIO").decode()]})
+
+    return SpeechService(client_with(handler), cache=None)
+
+
+def test_a_translated_sentence_uses_the_conversation_voice_for_its_language():
+    from app.speech import Translation
+
+    seen = []
+    service = tts_service(seen)
+    run(service.speak_translation(Translation("ठीक है", "kn-IN", "hi-IN", "ठीक है मैडम", "machine")))
+    run(service.speak_translation(Translation("ok", "hi-IN", "kn-IN", "ಸರಿ", "machine")))
+    assert seen[0]["speaker"] == config.TRANSLATION_VOICES["hi-IN"]["speaker"] and seen[0]["speaker"].endswith("conversational")
+    assert seen[1]["speaker"] == config.TRANSLATION_VOICES["kn-IN"]["speaker"]
+    assert {s["speech_sample_rate"] for s in seen} == {config.TRANSLATION_SAMPLE_RATE}
+
+
+def test_the_apps_own_lines_keep_the_neutral_announcement_voice():
+    seen = []
+    service = tts_service(seen)
+    run(service.speak("बोर्डिंग", "hi-IN"))
+    run(service.speak_system_line("route_check_rider", "hi-IN"))
+    assert {s["speaker"] for s in seen} == {config.NEUTRAL_VOICES["hi-IN"]}
+    assert all("pace" not in s and "temperature" not in s for s in seen)
+
+
+def test_pace_and_temperature_are_sent_only_when_set(monkeypatch):
+    from app.speech import Translation
+
+    seen = []
+    service = tts_service(seen)
+    run(service.speak_translation(Translation("x", "kn-IN", "hi-IN", "ठीक है", "machine")))
+    assert "pace" not in seen[0] and "temperature" not in seen[0]
+    voices = {**config.TRANSLATION_VOICES, "hi-IN": {"speaker": "rahul_hi_conversational", "pace": 0.95, "temperature": 0.8}}
+    monkeypatch.setattr(config, "TRANSLATION_VOICES", voices)
+    run(service.speak_translation(Translation("x", "kn-IN", "hi-IN", "ठीक है", "machine")))
+    assert (seen[1]["pace"], seen[1]["temperature"]) == (0.95, 0.8)
+
+
+def test_changing_the_voice_never_serves_a_cached_clip_of_the_old_voice(tmp_path, monkeypatch):
+    from app.speech import Translation
+
+    seen = []
+    handler = lambda request: (seen.append(request), httpx.Response(200, json={"audios": [base64.b64encode(b"A").decode()]}))[1]
+    service = SpeechService(client_with(handler), FileCache(tmp_path))
+    fixed = Translation("मीटर", "hi-IN", "kn-IN", "ಮೀಟರ್", "fixed", "meter", True)
+    run(service.speak_translation(fixed))
+    run(service.speak_translation(fixed))
+    assert len(seen) == 1  # a fixed phrase is cached
+    monkeypatch.setattr(config, "TRANSLATION_VOICES", {**config.TRANSLATION_VOICES, "kn-IN": {"speaker": "chaitra_kn_conversation", "pace": None, "temperature": None}})
+    run(service.speak_translation(fixed))
+    assert len(seen) == 2  # another voice: spoken again, not the old clip

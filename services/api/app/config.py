@@ -48,6 +48,8 @@ ALERT_LOCATION_INTERVAL_SECONDS = 10  # how often the family's live location pin
 TELEGRAM_TIMEOUT_SECONDS = 8.0  # per Telegram request
 TELEGRAM_LIVE_PERIOD_SECONDS = 3600  # how long the shared live location stays live (Telegram allows 60 to 86400)
 CLONE_TIMEOUT_SECONDS = 3
+CLONE_MIN_REFERENCE_SECONDS = 3.0  # a shorter reference is not enough to copy a voice: use the neutral voice
+CLONE_MAX_REFERENCE_SECONDS = 12.0  # Sarvam allows 15 s; 10-15 s is recommended
 
 # --- Speaker verification (is this voice HERS?) --------------------------------
 SPEAKER_MODEL_SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
@@ -91,6 +93,18 @@ NEUTRAL_VOICES = {
     "kn-IN": "chetan_kn_conversation",
     "en-IN": "simran_en_customer",
 }
+# Voices for TRANSLATED sentences: human-sounding "conversation" personas. Chosen by ear on 28 Nov: Hindi = amit (sample
+# hi_C), Kannada = chetan (sample kn_A). Note both are male voices, so her Kannada, when her own cloned voice is not used,
+# is spoken in a man's voice.
+# The neutral voices above stay for the app's own lines (boarding, fare and route announcements, the 112 message).
+# `pace` (0.5-2.0) and `temperature` (0.01-1.0, more variation) are left at the provider's defaults until a
+# listening test picks values. Change a voice here and nowhere else.
+TRANSLATION_VOICES = {
+    "hi-IN": {"speaker": "amit_hi_conversational", "pace": None, "temperature": None},
+    "kn-IN": {"speaker": "chetan_kn_conversation", "pace": None, "temperature": None},
+    "en-IN": {"speaker": "dev_en_conversational", "pace": None, "temperature": None},
+}
+TRANSLATION_SAMPLE_RATE = 24000  # Bulbul's native rate: no resampling
 # Words we must not mishear (Sarvam's `keyterms` hint, up to 50 terms of 64 characters).
 # In a live test, "मीटर" (meter) was heard as "नीट" without this.
 DEFAULT_KEYTERMS = (
@@ -100,6 +114,7 @@ DEFAULT_KEYTERMS = (
 MAX_STT_BYTES = 30 * 16000 * 2 + 1024  # REST accepts 30 s; 16 kHz, 16-bit, mono
 MAX_TRANSLATE_CHARS = 1000
 MAX_TTS_CHARS = 2500
+MAX_CLONE_CHARS = 1000  # Sarvam's limit for one cloned sentence; longer text is spoken in the neutral voice
 
 def _default_demo_dir() -> Path:
     """Find the demo folder: next to the repo root locally, or /demo in Docker (DEMO_DIR overrides)."""
