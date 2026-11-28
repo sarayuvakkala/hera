@@ -5,9 +5,14 @@ services:
     build:
       context: .
       dockerfile: services/api/Dockerfile
+      args:
+        INSTALL_SPEAKER: ${INSTALL_SPEAKER:-1}
     ports:
       - "8000:8000"
+    volumes:
+      - hera-cache:/app/.cache  # the speaker model and cached audio survive restarts
     environment:
+      SPEAKER_VERIFICATION: ${SPEAKER_VERIFICATION:-auto}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       WISPR_API_KEY: ${WISPR_API_KEY:-}
       STT_PROVIDER: ${STT_PROVIDER:-sarvam}
@@ -26,3 +31,6 @@ services:
       - "3000:3000"
     depends_on:
       - api
+
+volumes:
+  hera-cache:

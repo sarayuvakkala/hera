@@ -1,6 +1,7 @@
 # Optional: speaker verification (SpeechBrain ECAPA). CPU-only torch keeps the image small.
 # Install with:  pip install -r requirements-speaker.txt
-# In Docker:     docker compose build --build-arg INSTALL_SPEAKER=1 api
+# In Docker this is now the default (INSTALL_SPEAKER=1); use --build-arg INSTALL_SPEAKER=0 to skip it.
+# Tested in the Docker image (linux/arm64, Python 3.11): torch 2.15.0+cpu, torchaudio 2.11.1+cpu, speechbrain 1.1.2.
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
 torchaudio

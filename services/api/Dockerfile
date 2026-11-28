@@ -13,9 +13,17 @@ WORKDIR /app
 COPY services/api/requirements*.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Speaker verification is optional. Without it the API falls back to language routing.
-ARG INSTALL_SPEAKER=0
-RUN if [ "$INSTALL_SPEAKER" = "1" ]; then pip install --no-cache-dir -r requirements-speaker.txt; fi
+# Speaker verification (SpeechBrain on the CPU). Tested: installs cleanly, adds about 2 minutes to the build
+# and about 1.5 GB to the image; the model itself downloads at startup in the background. If these packages
+# ever fail to install, the build still succeeds and the API uses language routing (/health says "fallback").
+# For a lean build without it:  docker compose build --build-arg INSTALL_SPEAKER=0 api
+ARG INSTALL_SPEAKER=1
+RUN if [ "$INSTALL_SPEAKER" = "1" ]; then \
+      pip install --no-cache-dir -r requirements-speaker.txt \
+      || echo "WARNING: the speaker packages did not install; the API will use language routing"; \
+    fi
+# Model downloads land under /app/.cache (a volume in docker-compose.yml) so a restart does not download again.
+ENV HF_HOME=/app/.cache/hf HF_HUB_DISABLE_TELEMETRY=1
 
 COPY services/api/app ./app
 COPY demo /demo

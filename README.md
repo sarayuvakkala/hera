@@ -15,7 +15,22 @@ docker compose up
 - Web app: http://localhost:3000
 - API: http://localhost:8000 (health check at `/health`)
 
+To check a running API end to end (for example the container), run `python services/api/scripts/container_check.py http://localhost:8000`. It needs no keys and takes about 50 seconds.
+
+The first start also downloads the speaker-verification model (about 40 seconds, in the background; the app answers straight away, and `/health` shows `speaker_model: loaded` when it is ready). If it cannot download, Hera tells her voice from the driver's by language instead.
+
 It starts with **no keys and no `.env`**. Without keys the app shows "Voice AI key not set — demo mode" and the **Demo ride** button plays a scripted ride. To use real voice AI, copy `.env.example` to `.env` and fill in your keys.
+
+## Telegram alerts (optional)
+
+Without these the app still works: alerts are kept in memory and nothing is sent.
+
+1. In Telegram, talk to `@BotFather`, send `/newbot`, and put the token in `.env` as `TELEGRAM_BOT_TOKEN`.
+2. Each family member opens the bot and sends `/start`. For the demo "112 dispatcher", use a second chat or group.
+3. Run `python services/api/scripts/telegram_check.py` to list the chat ids, then set `TELEGRAM_FAMILY_CHAT_IDS` (comma separated), `TELEGRAM_DISPATCH_CHAT_ID` and `ALERTS_MODE=telegram`.
+4. Check `GET /health`: `alerts_mode` should say `telegram`.
+
+112 is always a simulation: the message and voice notes go to the demo dispatcher chat, and no real emergency call is ever made.
 
 ## Layout
 
