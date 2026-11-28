@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, toWebSocketUrl } from "../api";
-import { isServerEvent, type Announcement, type Chip, type DemoScript, type ServerEvent, type SimulateKind } from "../contract";
+import { isServerEvent, type Announcement, type Chip, type DemoScript, type LatLng, type ServerEvent, type SimulateKind } from "../contract";
+import { watchPosition } from "../geo";
 import { AudioQueue } from "../audio/player";
 import { createVadListener, micSupported, startRecording, type Turn, type VadListener } from "../audio/mic";
 import { BUNDLED_DEMO } from "./demo-script";
@@ -13,6 +14,8 @@ import { useRide, useRideDispatch } from "./RideProvider";
 
 export const DEMO_PLATE = "KA05AB1234";
 
+export type StartPoint = { source: "gps" } | { source: "fallback"; reason: string } | { source: "demo" };
+
 export type MicState = "off" | "starting" | "on" | "hold_only" | "denied";
 export type DemoSource = "api" | "bundled";
 
@@ -20,7 +23,19 @@ interface Engine {
   /** Unlock audio from a tap (iOS). Safe to call often. */
   unlockAudio: () => void;
   demo: { playing: boolean; source: DemoSource | null; start: () => Promise<void> };
-  startLive: (args: { rideId: string; wsUrl: string; plate: string; announcement: Announcement | null }) => Promise<void>;
+  startLive: (args: {
+    rideId: string;
+    wsUrl: string;
+    plate: string;
+    announcement: Announcement | null;
+    /** Where the ride starts. With `gps`, the phone's real position is followed for the whole ride. */
+    origin: LatLng;
+    gps: boolean;
+    /** Shown when we fell back to the demo start point, e.g. "Location is off for Hera". */
+    fallbackReason?: string;
+  }) => Promise<void>;
+  /** Where the current ride's positions come from, for the small label on the Ride screen. */
+  startPoint: StartPoint | null;
   endRide: () => void;
   simulate: (kind: SimulateKind) => void;
   /** Demo only: the driver quotes more than the meter. */
@@ -56,6 +71,8 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const seq = useRef(0);
   const modeRef = useRef(ride.mode);
   const [sim] = useState(() => new RouteSim());
+  const [startPoint, setStartPoint] = useState<StartPoint | null>(null);
+  const stopWatch = useRef<(() => void) | null>(null);
   const [mic, setMic] = useState<MicState>("off");
   const [holding, setHolding] = useState(false);
   const [demoPlaying, setDemoPlaying] = useState(false);
@@ -104,7 +121,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
           if (event.audio_b64) getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec ?? "mp3", chime: false });
           break;
         case "route_alert":
-          if (event.state === "asking") navigator.vibrate?.([120, 80, 120]);
+          if (event.state === "asking" && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([120, 80, 120]);
           break;
         case "sos_state":
           // Deliberately nothing. See the comment on RideEngineProvider.
@@ -190,6 +207,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const startDemo = useCallback(async () => {
     unlockAudio();
     dispatch({ type: "ride/start", mode: "demo", plate: DEMO_PLATE, rideId: null });
+    setStartPoint({ source: "demo" });
     modeRef.current = "demo";
     sim.start();
     const res = await api.demoRide();
@@ -200,7 +218,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
 
   // --- Live ----------------------------------------------------------------
   const startLive = useCallback<Engine["startLive"]>(
-    async ({ rideId, wsUrl, plate, announcement }) => {
+    async ({ rideId, wsUrl, plate, announcement, origin, gps, fallbackReason }) => {
       unlockAudio();
       dispatch({ type: "ride/start", mode: "live", plate, rideId });
       modeRef.current = "live";
@@ -211,7 +229,23 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       socket.current = ws;
       ws.connect();
       if (announcement) getPlayer().enqueue({ audioB64: announcement.audio_b64, codec: announcement.codec, chime: false });
-      sim.start((s) => ws.send({ type: "location", lat: s.position.lat, lng: s.position.lng, ts: Date.now() / 1000 }), 2000);
+      if (gps) {
+        // Real ride: follow the phone. Send at most one location every 2 s.
+        setStartPoint({ source: "gps" });
+        sim.follow(origin);
+        let lastSent = 0;
+        stopWatch.current = watchPosition((p) => {
+          sim.follow(p);
+          const now = Date.now();
+          if (now - lastSent < 2000) return;
+          lastSent = now;
+          ws.send({ type: "location", lat: p.lat, lng: p.lng, ts: now / 1000 });
+        });
+      } else {
+        // No location: simulate the auto along the same demo route the server uses.
+        setStartPoint({ source: "fallback", reason: fallbackReason ?? "Location not shared" });
+        sim.start((s) => ws.send({ type: "location", lat: s.position.lat, lng: s.position.lng, ts: Date.now() / 1000 }), 2000);
+      }
       await startMic();
     },
     [dispatch, getPlayer, handle, sim, startMic, unlockAudio],
@@ -220,6 +254,8 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const endRide = useCallback(() => {
     clearDemo();
     sim.stop();
+    stopWatch.current?.();
+    stopWatch.current = null;
     stopMic();
     socket.current?.close();
     socket.current = null;
@@ -308,6 +344,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     () => () => {
       clearDemo();
       sim.stop();
+      stopWatch.current?.();
       socket.current?.close();
       void vad.current?.destroy();
     },
@@ -319,6 +356,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       unlockAudio,
       demo: { playing: demoPlaying, source: demoSource, start: startDemo },
       startLive,
+      startPoint,
       endRide,
       simulate,
       demoQuote,
@@ -329,7 +367,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       mic,
       sim,
     }),
-    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, endRide, simulate, demoQuote, backOnRoute, demoChips, playChip, holdStart, holdStop, holding, mic, sim],
+    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, startPoint, endRide, simulate, demoQuote, backOnRoute, demoChips, playChip, holdStart, holdStop, holding, mic, sim],
   );
 
   return <EngineContext.Provider value={value}>{children}</EngineContext.Provider>;

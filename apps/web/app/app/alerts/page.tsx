@@ -19,7 +19,9 @@ const KIND: Record<LogKind, { icon: LucideIcon; tone: string; label: string }> =
 };
 
 function Row({ item }: { item: LogEntry }) {
-  const { icon: Icon, tone, label } = KIND[item.kind];
+  // "Silent alarm ready" and "cancelled" are status, not alarms: show them calmly.
+  const calm = item.kind === "sos" && (item.sos === "armed" || item.sos === "cancelled");
+  const { icon: Icon, tone, label } = calm ? { icon: ShieldCheck, tone: "bg-teal text-wine", label: "Status" } : KIND[item.kind];
   return (
     <motion.li variants={popItem} layout="position" className="flex items-center gap-3 rounded-[20px] bg-peach/10 p-3 ring-1 ring-peach/15 backdrop-blur">
       <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", tone)} aria-label={label}>

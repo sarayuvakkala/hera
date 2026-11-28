@@ -51,7 +51,7 @@ export function ListeningOrb({ state, size = "lg", caption = true }: { state: Li
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className={cn("relative grid place-items-center", big ? "size-[clamp(8rem,24dvh,11rem)]" : "size-14")} role="img" aria-label={`Hera: ${COPY[state].label}`}>
+      <div className={cn("relative grid place-items-center", big ? "size-[clamp(7rem,21dvh,11rem)]" : "size-14")} role="img" aria-label={`Hera: ${COPY[state].label}`}>
         {state === "listening" &&
           [0, 0.6, 1.2].map((delay) => (
             <span
@@ -64,7 +64,7 @@ export function ListeningOrb({ state, size = "lg", caption = true }: { state: Li
         <motion.div
           className={cn(
             "relative grid place-items-center rounded-full",
-            big ? "size-[clamp(6.5rem,19dvh,9rem)]" : "size-12",
+            big ? "size-[clamp(5.75rem,17dvh,9rem)]" : "size-12",
             lit ? "bg-coral text-wine shadow-[0_0_60px_-8px_var(--color-coral)]" : "bg-peach/10 text-peach ring-1 ring-peach/25 backdrop-blur",
             state === "idle" && big && "animate-breathe",
           )}

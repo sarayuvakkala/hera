@@ -3,9 +3,9 @@
 import dynamic from "next/dynamic";
 import { useSyncExternalStore } from "react";
 import { motion } from "motion/react";
-import { Navigation } from "lucide-react";
+import { MapPin, Navigation } from "lucide-react";
 import { useEngine } from "@/lib/ride/engine";
-import { DESTINATION } from "@/lib/ride/route-sim";
+import { DESTINATION, FALLBACK_START } from "@/lib/ride/route-sim";
 import { springSoft } from "@/lib/motion";
 
 // Leaflet touches `window` on import, so it only loads in the browser.
@@ -14,10 +14,13 @@ const LeafletMap = dynamic(() => import("./LeafletMap"), {
   loading: () => <div className="size-full animate-pulse bg-peach/10" />,
 });
 
-const MODE_LABEL = { driving: "On route", detour: "Off route", long_stop: "Stopped", arrived: "Arrived" } as const;
+const MODE_LABEL = { driving: "On route", detour: "Off route", long_stop: "Stopped", arrived: "Arrived", live: "Live location" } as const;
 
 export function MapStrip() {
-  const { sim } = useEngine();
+  const { sim, startPoint } = useEngine();
+  // Live rides only: say where distances (and so the fare) are measured from.
+  const startLabel =
+    startPoint?.source === "gps" ? "From your location" : startPoint?.source === "fallback" ? `${startPoint.reason} · from ${FALLBACK_START.name}` : null;
   const snap = useSyncExternalStore(sim.subscribe, sim.getSnapshot, sim.getSnapshot);
   const off = snap.mode === "detour" || snap.mode === "long_stop";
 
@@ -32,8 +35,17 @@ export function MapStrip() {
         className={`pointer-events-none absolute top-3 left-3 z-[500] flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-bold ${off ? "bg-mustard text-wine" : "bg-wine/85 text-peach"}`}
       >
         <Navigation aria-hidden className="size-3.5" strokeWidth={2.2} />
-        {MODE_LABEL[snap.mode]} · {Math.round(snap.progress * 100)}%
+        {MODE_LABEL[snap.mode]}
+        {snap.mode !== "live" && <> · {Math.round(snap.progress * 100)}%</>}
       </motion.p>
+      {startLabel && (
+        <p
+          className={`pointer-events-none absolute bottom-2 left-2 z-[500] flex max-w-[calc(100%-1rem)] items-center gap-1 truncate rounded-full px-2.5 py-1 text-[0.72rem] font-bold ${startPoint?.source === "gps" ? "bg-teal text-wine" : "bg-wine/85 text-peach"}`}
+        >
+          <MapPin aria-hidden className="size-3 shrink-0" strokeWidth={2.4} />
+          <span className="truncate">{startLabel}</span>
+        </p>
+      )}
     </div>
   );
 }

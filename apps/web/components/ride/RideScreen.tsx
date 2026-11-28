@@ -55,7 +55,7 @@ function IdleHome() {
     : !profile
       ? "Set up once so Hera knows your voice."
       : !voiceReady
-        ? "Wake phrase needs the voice AI key. Try the demo."
+        ? "Wake phrase needs the voice AI key."
         : wake.state === "listening"
           ? null
           : wake.state === "checking"
@@ -68,7 +68,7 @@ function IdleHome() {
 
   return (
     <motion.div
-      className="flex min-h-full flex-1 flex-col px-6 pt-5 pb-5"
+      className="flex min-h-full flex-1 flex-col px-6 pt-4 pb-3"
       initial="hidden"
       animate="show"
       exit={{ opacity: 0, y: -24, transition: exitFast }}
@@ -79,7 +79,7 @@ function IdleHome() {
         <span className="rounded-full bg-peach/10 px-3 py-1 text-[0.8rem] font-bold text-peach ring-1 ring-peach/20 backdrop-blur">हिंदी ⇄ ಕನ್ನಡ</span>
       </motion.header>
 
-      <motion.h1 variants={popItem} className="mt-[clamp(1rem,4dvh,2.5rem)] font-display text-[clamp(2.1rem,10vw,2.7rem)] leading-[1.02] font-extrabold text-peach">
+      <motion.h1 variants={popItem} className="mt-[clamp(0.75rem,3.5dvh,2.5rem)] font-display text-[clamp(2.1rem,10vw,2.7rem)] leading-[1.02] font-extrabold text-peach">
         Speak Hindi.
         <br />
         He hears <span className="rounded-[0.2em] bg-salmon px-[0.12em] text-wine">Kannada.</span>
@@ -137,7 +137,7 @@ function IdleHome() {
           Play the demo ride
           <ArrowRight aria-hidden className="size-5" />
         </motion.button>
-        <p className="text-center text-[0.8rem] text-peach/60">No keys or microphone needed for the demo.</p>
+        {!profile && <p className="text-center text-[0.8rem] text-peach/60">No keys or microphone needed for the demo.</p>}
       </motion.div>
 
       <StartRideSheet open={sheet} onClose={() => setSheet(false)} />
@@ -166,9 +166,14 @@ function ActiveRide() {
     router.push("/app/summary");
   };
 
+  // Demo taps on a check-in. Only a route check-in becomes a route event; any other question
+  // (e.g. "is ₹126 OK?") is simply answered, so the Alert log isn't given a fake route entry.
   const answerRoute = (ok: boolean) => {
-    const kind = ride.routeAlert?.kind ?? "detour";
-    dispatch({ type: "server", event: { type: "route_alert", kind, state: ok ? "ok" : "escalating" } });
+    if (!ride.routeAlert) {
+      dispatch({ type: "ask/answered" });
+      return;
+    }
+    dispatch({ type: "server", event: { type: "route_alert", kind: ride.routeAlert.kind, state: ok ? "ok" : "escalating" } });
     if (ok) engine.backOnRoute();
   };
 

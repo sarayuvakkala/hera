@@ -56,6 +56,8 @@ export interface LogEntry {
   title: string;
   detail?: string;
   sos?: SosState;
+  /** Counts as an alert on the Summary: a route check-in or the family actually being alerted. */
+  alert?: boolean;
 }
 
 export interface RideStore {
@@ -95,7 +97,7 @@ export const initialRide: RideView = {
 export const initialStore: RideStore = { ride: initialRide, log: [] };
 
 const SOS_TITLES: Record<SosState, string> = {
-  armed: "Safe phrase heard",
+  armed: "Silent alarm ready",
   alerting: "Family alerted with live location",
   countdown: "112 message in 20 s unless cancelled",
   simulated_112: "Simulated 112 message played",
@@ -118,7 +120,7 @@ function applyServerEvent(store: RideStore, event: ServerEvent, now: number): Ri
       // Log only. `store.ride` is returned untouched (same reference).
       return {
         ride: store.ride,
-        log: [...store.log, entry("sos", SOS_TITLES[event.state], now, { sos: event.state })],
+        log: [...store.log, entry("sos", SOS_TITLES[event.state], now, { sos: event.state, alert: event.state === "alerting" })],
       };
 
     case "transcript": {
@@ -152,7 +154,7 @@ function applyServerEvent(store: RideStore, event: ServerEvent, now: number): Ri
       const what = event.kind === "detour" ? "Route changed" : "Stopped for a long time";
       const title =
         event.state === "asking" ? `${what}: Hera asked if you're OK` : event.state === "ok" ? "You said all is well" : `${what}: no answer, escalating`;
-      return { ...next, log: [...next.log, entry("route", title, now)] };
+      return { ...next, log: [...next.log, entry("route", title, now, { alert: event.state === "asking" })] };
     }
 
     case "ask_user":

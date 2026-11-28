@@ -61,6 +61,16 @@ export default function LeafletMap({ sim }: { sim: RouteSim }) {
     if (offRoute.length > 1 && map.current && !map.current.getBounds().contains([position.lat, position.lng])) {
       map.current.panTo([position.lat, position.lng], { animate: true, duration: 0.6 });
     }
+    // Real GPS: keep both her position and the destination in view.
+    if (snap.mode === "live" && map.current && !map.current.getBounds().contains([position.lat, position.lng])) {
+      map.current.fitBounds(
+        L.latLngBounds([
+          [position.lat, position.lng],
+          [DESTINATION.position.lat, DESTINATION.position.lng],
+        ]),
+        { padding: [26, 26], maxZoom: 16, animate: true },
+      );
+    }
   }, [snap]);
 
   return <div ref={el} className="size-full" />;

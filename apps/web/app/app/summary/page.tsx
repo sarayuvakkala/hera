@@ -22,7 +22,7 @@ export default function SummaryPage() {
         plate: ride.plate ?? "",
         fare: ride.fare?.state === "locked" ? ride.fare.quoted ?? ride.fare.meter : null,
         durationS: rideDurationSeconds(ride),
-        alerts: rideLog.filter((e) => e.kind === "sos" || e.kind === "route").length,
+        alerts: rideLog.filter((e) => e.alert).length,
         sample: false,
       }
     : SAMPLE;
