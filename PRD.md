@@ -173,6 +173,7 @@ All thresholds live in one config (`services/api/app/config.py`) and are mirrore
 - **Speaker verification:** SpeechBrain ECAPA (`speechbrain/spkrec-ecapa-voxceleb`), CPU torch. Model downloads at startup; **if the download or load fails, the backend still starts with language routing.**
 - **Phrase matching:** `rapidfuzz` (`token_set_ratio`).
 - **Alerts: Telegram Bot API** (free, no KYC or DLT, works in India). `sendMessage`, `sendLocation` with `live_period`, and `sendVoice` (OGG Opus) for the recording and the spoken 112 message. `ALERTS_MODE=mock|telegram`; `mock` is the default and needs no keys. For production, use MSG91 or Exotel SMS after DLT registration.
+- **WhatsApp share (a convenience, not the alert).** On the start-ride confirm screen a "Share the number on WhatsApp" link opens `https://wa.me/?text=...` with the plate and the time already typed; she chooses who to send it to and taps Send herself, before the ride. It uses no phone number and sends nothing to Hera's server. It is **not** the safety alert: WhatsApp only sends after a tap, so it cannot be silent or hands-free. The silent alert stays on Telegram. A WhatsApp Business API alert was considered and left for the launch plan (24-hour reply window, approved templates, business verification, per-message cost).
 - **Deploy:** Docker on Hugging Face Spaces (free CPU), CPU-only torch. Warm the Space before demos.
 - **No database.** Ride state lives in memory per ride.
 

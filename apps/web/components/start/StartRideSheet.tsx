@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CirclePlay, Loader2, Pencil, ScanLine } from "lucide-react";
+import { Check, CirclePlay, Loader2, Pencil, ScanLine, Share2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useEngine } from "@/lib/ride/engine";
 import { useProfile } from "@/lib/profile";
 import { MOCK_ROUTE } from "@/lib/ride/route-sim";
 import { formatPlate, normalisePlate } from "@/lib/format";
+import { shareTripText, waShareUrl } from "@/lib/share";
 import { exitFast, springPop, springSoft } from "@/lib/motion";
 import { Sheet } from "@/components/ui/Sheet";
 import { PlateScanner, plateFromText } from "./PlateScanner";
@@ -124,6 +125,15 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                 सही है?
               </p>
               {!profile && <p className="mt-4 text-[0.95rem] text-mustard">Finish Setup first so Hera knows your voice and your family.</p>}
+              {/* A tap-to-send convenience for a calm moment before the ride. Not the safety alert: that is silent and sent by the server. */}
+              <a
+                href={waShareUrl(shareTripText(plate))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press mt-5 flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3 text-[0.95rem] font-bold ring-1 ring-peach/20"
+              >
+                <Share2 aria-hidden className="size-4" /> Share the number on WhatsApp
+              </a>
               <div className="mt-6 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setPhase("plate")} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3.5 font-bold ring-1 ring-peach/20">
                   <Pencil aria-hidden className="size-4" /> Change

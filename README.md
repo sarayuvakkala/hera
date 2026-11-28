@@ -21,6 +21,10 @@ The first start also downloads the speaker-verification model (about 40 seconds,
 
 It starts with **no keys and no `.env`**. Without keys the app shows "Voice AI key not set — demo mode" and the **Demo ride** button plays a scripted ride. To use real voice AI, copy `.env.example` to `.env` and fill in your keys.
 
+## Share the trip on WhatsApp
+
+On the start-ride screen, "Share the number on WhatsApp" opens WhatsApp with the plate and time typed (a `wa.me` link, no account or key needed). She picks the person and taps Send. It is a tap-to-send convenience before the ride, not the silent alert, which goes out through Telegram.
+
 ## Telegram alerts (optional)
 
 Without these the app still works: alerts are kept in memory and nothing is sent.
