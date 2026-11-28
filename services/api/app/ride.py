@@ -36,7 +36,6 @@ from rapidfuzz import fuzz
 from . import config
 from .alerts import AlertDeliveryError, AlertSink, SosInfo
 from .fare import decide_fare, parse_amount, route_fare
-from .destination import could_be_destination
 from .matching import addressed_to_hera, check_sos, detect_command, is_wake, matches_phrase, parse_yes_no, phrase_score
 from .mock_route import MOCK_ROUTE
 from .models import (
@@ -222,11 +221,8 @@ class Ride:
 
     def _is_echo(self, text: str, now: float) -> bool:
         norm = normalize(text)
-        # A phone or laptop speaker next to its own microphone hears Hera's voice again, and the speech-to-text
-        # garbles it (a lot, in Kannada). A long enough sentence only has to be roughly like what was just played.
-        loose = config.ECHO_NOISY_MIN if len(norm) >= config.ECHO_NOISY_MIN_CHARS else config.ECHO_MATCH_MIN
         return any(
-            now - at <= config.ECHO_WINDOW_SECONDS and fuzz.ratio(norm, played) >= min(loose, config.ECHO_MATCH_MIN)
+            now - at <= config.ECHO_WINDOW_SECONDS and fuzz.ratio(norm, played) >= config.ECHO_MATCH_MIN
             for at, played in self._played
         )
 
@@ -678,6 +674,6 @@ class Ride:
             amount = parse_amount(text)
             if amount is not None:
                 events += await self._on_quote(amount)
-        elif from_her and self.fare.stage == "none" and translation.kind != "fixed" and could_be_destination(text):
-            events += await self._quote_fare()  # the first thing she says that sounds like a destination
+        elif from_her and self.fare.stage == "none":
+            events += await self._quote_fare()  # the first thing she says is treated as the destination
         return events

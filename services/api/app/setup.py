@@ -22,7 +22,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
-import logging
 from typing import Callable
 
 from fastapi import APIRouter, HTTPException, Request
@@ -30,8 +29,8 @@ from starlette.datastructures import FormData, UploadFile
 
 from . import config
 from .cloning import reference_from_clips
-from .matching import _agree, matches_phrase, phrase_score, validate_enrollment
-from .models import EnrollResponse, PhrasesResponse, PlateReadRequest, PlateReadResponse, WakeCheckRequest, WakeCheckResponse
+from .matching import matches_phrase, phrase_score, validate_enrollment
+from .models import EnrollResponse, PhrasesResponse, WakeCheckRequest, WakeCheckResponse
 from .phrases import normalize
 from .ride import LanguageRoutingJudge, SpeechLike
 from .speaker import (
@@ -46,10 +45,8 @@ from .speaker import (
     encode_voiceprint,
 )
 from .speech import SpeechError, Transcript
-from .spoken_plate import plate_from_speech
 
 CLIPS_PER_PHRASE = 3
-log = logging.getLogger("hera.setup")
 MAX_CLIP_BYTES = config.MAX_STT_BYTES  # one clip may not be longer than speech-to-text accepts (30 s)
 TRUTHY = {"true", "1", "on", "yes"}
 
@@ -101,40 +98,6 @@ async def read_clips(form: FormData, field: str, *, count: int = CLIPS_PER_PHRAS
     return clips
 
 
-def log_levels(name: str, clips: list[bytes]) -> None:
-    """Numbers only: how long and how loud each clip is. No text, no audio."""
-    try:
-        from .audio import read_wav
-
-        stats = []
-        for clip in clips:
-            audio = read_wav(clip)
-            stats.append(f"{len(audio) / 16000:.1f}s/peak {float(abs(audio).max()) if len(audio) else 0.0:.2f}")
-        log.info("setup %s clips: %s", name, " | ".join(stats))
-    except Exception:
-        log.info("setup %s clips: could not be measured", name)
-
-
-def log_takes(name: str, clips: list[bytes], transcripts: list[Transcript]) -> None:
-    """Numbers only, so a rejected phrase can be explained without ever logging what she said:
-    how long and how loud each take was, how many words and in which language it was heard, and how
-    much the takes agree with each other (0-100). No text, no audio."""
-    try:
-        from .audio import read_wav
-
-        stats = []
-        for clip, heard in zip(clips, transcripts):
-            audio = read_wav(clip)
-            seconds = round(len(audio) / 16000, 1)
-            peak = round(float(abs(audio).max()), 2) if len(audio) else 0.0
-            stats.append(f"{seconds}s/peak {peak}/{len(heard.text.split())}w/{heard.language}")
-        texts = [t.text for t in transcripts]
-        agree = [round(_agree(texts[i], texts[j])) for i, j in ((0, 1), (0, 2), (1, 2))]
-        log.info("setup %s takes: %s; agreement %s", name, " | ".join(stats), agree)
-    except Exception:  # diagnostics must never break setup
-        log.info("setup %s takes: could not be measured", name)
-
-
 def build_router(get_speech: Callable[[], SpeechLike], get_speaker: Callable[[], SpeakerService]) -> APIRouter:
     router = APIRouter()
 
@@ -150,25 +113,21 @@ def build_router(get_speech: Callable[[], SpeechLike], get_speaker: Callable[[],
         clone = {"cloning": "ok", "voice_sample": base64.b64encode(sample).decode()} if sample else {"cloning": "unavailable"}
         speaker = get_speaker()
         if not speaker.is_loaded:  # still downloading, switched off or failed: carry on without a voiceprint
-            return EnrollResponse(voiceprint=None, voice_id=None, voice_check="unavailable", **clone)
-        log_levels("reading", clips)
+            return EnrollResponse(voiceprint=None, voice_id=None, **clone)
         try:
             voiceprint = await speaker.enroll(clips)
         except SpeakerAudioError:
-            log.info("setup enroll: the readings could not be read as audio")
             raise http_error(422, "bad_audio", "the clips could not be read as audio (16 kHz mono WAV is best)") from None
         except ClipTooShort as exc:
-            log.info("setup enroll: a reading was too short")
             raise http_error(422, "recording_too_short", str(exc)) from None
         except VoiceUnreliable as exc:
-            # Not a dead end: the app falls back to language routing (the documented fallback) and says so.
-            log.info("setup enroll: voice check not reliable (genuine %.2f, impostor %.2f): %s", exc.genuine, exc.impostor, exc)
-            return EnrollResponse(voiceprint=None, voice_id=None, voice_check="unreliable", **clone)
+            raise http_error(
+                422, "voice_unreliable",
+                f"{exc}: read the three sentences again, in a quiet place, in your normal voice",
+            ) from None
         except SpeakerUnavailable:  # too slow or the model failed: carry on without a voiceprint
-            log.info("setup enroll: the speaker model was unavailable")
-            return EnrollResponse(voiceprint=None, voice_id=None, voice_check="unavailable", **clone)
-        log.info("setup enroll: voiceprint made (genuine %.2f, impostor %.2f)", voiceprint.genuine, voiceprint.impostor)
-        return EnrollResponse(voiceprint=encode_voiceprint(voiceprint), voice_id=None, voice_check="ok", **clone)
+            return EnrollResponse(voiceprint=None, voice_id=None, **clone)
+        return EnrollResponse(voiceprint=encode_voiceprint(voiceprint), voice_id=None, **clone)
 
     @router.post("/setup/phrases", response_model=PhrasesResponse)
     async def phrases(request: Request) -> PhrasesResponse:
@@ -192,17 +151,10 @@ def build_router(get_speech: Callable[[], SpeechLike], get_speaker: Callable[[],
         texts = [r.text for r in results if isinstance(r, Transcript)]
 
         n = CLIPS_PER_PHRASE
-        transcripts = [r for r in results if isinstance(r, Transcript)]
-        all_clips = (*wake_clips, *safe_clips, *end_clips)
-        for index, name in enumerate(("wake", "safe", "end")[: 3 if has_end else 2]):
-            lo, hi = index * n, (index + 1) * n
-            log_takes(name, list(all_clips[lo:hi]), transcripts[lo:hi])
         verdict = validate_enrollment(texts[:n], texts[n : 2 * n], texts[2 * n :] if has_end else None)
-        log.info("setup phrases verdict: accepted=%s reason=%s field=%s detail=%s",
-                 verdict.accepted, verdict.reason, verdict.field, verdict.detail)
         return PhrasesResponse(
             accepted=verdict.accepted, wake_text=verdict.wake_text, safe_text=verdict.safe_text,
-            end_text=verdict.end_text, reason=verdict.reason, field=verdict.field, message=verdict.message,
+            end_text=verdict.end_text, reason=verdict.reason,
         )
 
     @router.post("/wake/check", response_model=WakeCheckResponse)
@@ -240,24 +192,5 @@ def build_router(get_speech: Callable[[], SpeechLike], get_speaker: Callable[[],
         matched = bool(text) and matches_phrase(text, body.wake_text) and voice.speaker == "you" and voice_ok
         similarity = None if voice.similarity is None else round(voice.similarity, 3)
         return WakeCheckResponse(matched=matched, similarity=similarity, text_score=int(round(score)))
-
-    @router.post("/plate/read", response_model=PlateReadResponse)
-    async def plate_read(body: PlateReadRequest) -> PlateReadResponse:
-        """She says the number plate instead of using the camera. Needs only the speech key, no ride."""
-        try:
-            wav = base64.b64decode(body.audio_b64, validate=True)
-        except (binascii.Error, ValueError):
-            raise http_error(422, "bad_audio", "audio_b64 is not valid base64") from None
-        if not wav:
-            raise http_error(422, "empty_recording", "the clip is empty")
-        if len(wav) > MAX_CLIP_BYTES:
-            raise http_error(413, "recording_too_long", "the clip is longer than 30 seconds")
-        try:
-            heard = await get_speech().transcribe(wav)
-        except SpeechError as exc:
-            raise speech_http_error(exc) from None
-        plate = plate_from_speech(heard.text)
-        log.info("plate read: %s", "plate made" if plate else "no plate in what was said")  # never the words
-        return PlateReadResponse(plate=plate)
 
     return router

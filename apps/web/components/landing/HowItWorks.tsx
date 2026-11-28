@@ -10,7 +10,7 @@ const STEPS = [
   {
     title: "Say your wake phrase",
     quote: "“Chalo Meera”",
-    body: "Only your voice starts a ride. Point the camera at the auto's number plate, or say or type it. Hera reads it back to you before you go.",
+    body: "Only your voice starts a ride. Hera scans the auto's QR card, reads the plate back to you, and shares the trip with your family.",
   },
   {
     title: "Agree the fare before you move",

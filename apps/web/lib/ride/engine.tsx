@@ -6,7 +6,6 @@ import { isServerEvent, type Announcement, type Chip, type DemoScript, type Serv
 import { AudioQueue } from "../audio/player";
 import { createVadListener, micSupported, startRecording, type Turn, type VadListener } from "../audio/mic";
 import { BUNDLED_DEMO } from "./demo-script";
-import { heraIsSpeaking, isOwnVoiceEcho } from "./half-duplex";
 import { RouteSim } from "./route-sim";
 import { RideSocket } from "./socket";
 import { useRide, useRideDispatch } from "./RideProvider";
@@ -61,10 +60,6 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const [demoPlaying, setDemoPlaying] = useState(false);
   const [demoSource, setDemoSource] = useState<DemoSource | null>(null);
   const demoHasAudio = useRef(false);
-  // Hera must not hear its own voice: see lib/ride/half-duplex.ts
-  const playing = useRef(false);
-  const playEndedAt = useRef<number | null>(null);
-  const speechStartedWhileSpeaking = useRef(false);
 
   useEffect(() => {
     modeRef.current = ride.mode;
@@ -73,12 +68,10 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const getPlayer = useCallback(() => {
     if (!player.current) {
       player.current = new AudioQueue();
-      player.current.onChange((nowPlaying) => {
-        playing.current = nowPlaying;
-        if (!nowPlaying) playEndedAt.current = performance.now();
+      player.current.onChange((playing) => {
         const mode = modeRef.current;
         if (mode !== "live" && mode !== "demo") return;
-        dispatch({ type: "listen", value: nowPlaying ? "speaking" : "listening" });
+        dispatch({ type: "listen", value: playing ? "speaking" : "listening" });
       });
     }
     return player.current;
@@ -134,18 +127,8 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     setMic("starting");
     try {
       const listener = await createVadListener({
-        onSpeechStart: () => {
-          speechStartedWhileSpeaking.current = heraIsSpeaking(playing.current, playEndedAt.current, performance.now());
-          if (!speechStartedWhileSpeaking.current) dispatch({ type: "listen", value: "listening" });
-        },
-        onTurn: (turn) => {
-          // Heard while Hera's own voice was playing (or just after): that is Hera hearing itself, not her or the driver.
-          if (isOwnVoiceEcho(speechStartedWhileSpeaking.current, playing.current, playEndedAt.current, performance.now())) {
-            speechStartedWhileSpeaking.current = false;
-            return;
-          }
-          sendTurn(turn, "vad");
-        },
+        onSpeechStart: () => dispatch({ type: "listen", value: "listening" }),
+        onTurn: (turn) => sendTurn(turn, "vad"),
       });
       vad.current = listener;
       await listener.start();

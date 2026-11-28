@@ -16,10 +16,9 @@ function translationLang(item: TranscriptItem): string {
 }
 
 /**
- * One turn of the conversation, captioned in HER language only. Her lines sit right in a warm yellow tint, the
- * driver's sit left in cool ink. Her line shows what she said; the driver's shows what he said translated into her
- * language (she does not read Kannada). The Kannada is not shown on screen: it is spoken out loud for the driver.
- * Every translated line carries the "Translated · AI voice" label.
+ * One turn of the conversation. Her lines sit right in a warm yellow tint, the driver's sit
+ * left in cool ink. The original is big; the translation underneath is what the other person
+ * heard, labelled as AI voice.
  */
 export function TranscriptBubble({ item }: { item: TranscriptItem }) {
   const mine = item.speaker === "you";
@@ -42,15 +41,20 @@ export function TranscriptBubble({ item }: { item: TranscriptItem }) {
             : "rounded-[20px] rounded-bl-[6px] bg-peach/10 ring-1 ring-peach/20",
         )}
       >
-        <p lang={mine ? langAttr(item.lang) : translationLang(item)} className="text-[1.1rem] leading-snug font-semibold text-cream">
-          {mine ? item.text : (item.translation ?? item.text)}
+        <p lang={langAttr(item.lang)} className="text-[1.1rem] leading-snug font-semibold text-cream">
+          {item.text}
         </p>
         {item.translation && (
-          <p className="mt-1.5 flex items-center gap-1.5 border-t border-peach/15 pt-1.5 text-[0.72rem] font-bold text-peach/55">
-            <AudioLines aria-hidden className="size-3.5" strokeWidth={2} />
-            {mine ? "Said to the driver in Kannada · AI voice" : (item.audioLabel ?? "Translated · AI voice")}
-            {item.voice && <span className="font-normal">({item.voice === "cloned" ? "your voice" : "Hera voice"})</span>}
-          </p>
+          <div className="mt-1.5 border-t border-peach/15 pt-1.5">
+            <p lang={translationLang(item)} className="text-[0.95rem] leading-snug text-peach/85">
+              {item.translation}
+            </p>
+            <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] font-bold text-peach/55">
+              <AudioLines aria-hidden className="size-3.5" strokeWidth={2} />
+              {item.audioLabel ?? "Translated · AI voice"}
+              {item.voice && <span className="font-normal">({item.voice === "cloned" ? "their voice" : "Hera voice"})</span>}
+            </p>
+          </div>
         )}
       </div>
     </motion.li>

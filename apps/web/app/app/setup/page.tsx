@@ -9,7 +9,6 @@ import type { PassengerLang } from "@/lib/contract";
 import { EXAMPLE_END, EXAMPLE_SAFE, EXAMPLE_WAKE, useProfile, type Profile } from "@/lib/profile";
 import { base64WavToBlob } from "@/lib/audio/preview";
 import { endProblem, safeProblem, wakeProblem } from "@/lib/phrase-rules";
-import { phraseProblem } from "@/lib/setup-problem";
 import { ClipRecorder } from "@/components/setup/ClipRecorder";
 import { cn } from "@/lib/cn";
 import { easeInExpo, springGlide, springPop, springSoft } from "@/lib/motion";
@@ -59,8 +58,6 @@ function SetupWizard() {
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [problemNote, setProblemNote] = useState<string | null>(null);
-  /** Why the server refused her phrases, shown on the step to redo (never in the success message). */
-  const [phraseNote, setPhraseNote] = useState<{ step: number; text: string } | null>(null);
 
   const wakeIssue = wakeProblem(wakeText);
   const safeIssue = safeProblem(wakeText, safeText);
@@ -121,26 +118,24 @@ function SetupWizard() {
     end.forEach((b64, i) => phraseForm.append("end", base64WavToBlob(b64), `end_${i + 1}.wav`));
     if (voiceprint) phraseForm.append("voiceprint", voiceprint);
     const phrases = await api.phrases(phraseForm);
-    const problem = phrases.ok ? phraseProblem(phrases.data) : null;
-    if (problem) {
-      // A refusal is NOT a result: clear the takes that were refused (so the same bad recordings are not sent
-      // again), say plainly which phrase to redo and why, and go back to that step.
-      const target = problem.field === "wake" ? WAKE_STEP : problem.field === "safe" ? SAFE_STEP : END_STEP;
-      if (problem.field === "wake") setWake([]);
-      else if (problem.field === "safe") setSafe([]);
-      else setEnd([]);
+    if (phrases.ok && !phrases.data.accepted) {
       setSaving(false);
-      setResult(null);
-      setPhraseNote({ step: target, text: problem.message });
+      setResult(
+        phrases.data.reason === "too_similar"
+          ? "Hera heard two phrases that sound too alike, or one is like everyday talk. Record a different safe or end phrase."
+          : phrases.data.reason === "too_short"
+            ? "One phrase was too short. Use at least three words."
+            : "The three takes didn't match. Say the phrase the same way each time.",
+      );
       setDir(-1);
-      setStep(target);
+      setStep(phrases.data.reason === "too_similar" ? END_STEP : WAKE_STEP);
       return;
     }
     if (phrases.ok) {
       finalWake = phrases.data.wake_text ?? finalWake;
       finalSafe = phrases.data.safe_text ?? finalSafe;
       finalEnd = phrases.data.end_text ?? finalEnd;
-      verified = enrolled.ok && voiceprint !== null;
+      verified = enrolled.ok;
     }
 
     await save({
@@ -158,13 +153,10 @@ function SetupWizard() {
       updatedAt: Date.now(),
     });
     setSaving(false);
-    setPhraseNote(null);
     setResult(
       verified
         ? "Saved on this phone. Hera knows your voice now."
-        : enrolled.ok && enrolled.data.voice_check === "unreliable"
-          ? "Saved on this phone. Hera couldn't build a reliable voice check from your readings, so live rides will use your phrases and the language spoken. You can redo the readings in Setup, somewhere quiet."
-          : "Saved on this phone. The server couldn't check your voice yet, so live rides will match your phrases by words only.",
+        : "Saved on this phone. The server couldn't check your voice yet, so live rides will match your phrases by words only.",
     );
   };
 
@@ -287,13 +279,8 @@ function SetupWizard() {
                     {wakeIssue}
                   </p>
                 )}
-                {phraseNote?.step === WAKE_STEP && (
-                  <p role="alert" className="mt-3 rounded-[16px] bg-mustard/15 p-3 text-[0.9rem] font-bold text-mustard ring-1 ring-mustard/40">
-                    {phraseNote.text}
-                  </p>
-                )}
                 <div className="mt-3">
-                  <ClipRecorder takes={3} clips={wake} onChange={(clips) => { setWake(clips); setPhraseNote(null); }} prompt={`“${wakeText || EXAMPLE_WAKE}”`} promptLang="hi" />
+                  <ClipRecorder takes={3} clips={wake} onChange={setWake} prompt={`“${wakeText || EXAMPLE_WAKE}”`} promptLang="hi" />
                 </div>
               </>
             )}
@@ -310,13 +297,8 @@ function SetupWizard() {
                     {safeIssue}
                   </p>
                 )}
-                {phraseNote?.step === SAFE_STEP && (
-                  <p role="alert" className="mt-3 rounded-[16px] bg-mustard/15 p-3 text-[0.9rem] font-bold text-mustard ring-1 ring-mustard/40">
-                    {phraseNote.text}
-                  </p>
-                )}
                 <div className="mt-3">
-                  <ClipRecorder takes={3} clips={safe} onChange={(clips) => { setSafe(clips); setPhraseNote(null); }} prompt={`“${safeText || EXAMPLE_SAFE}”`} promptLang="hi" />
+                  <ClipRecorder takes={3} clips={safe} onChange={setSafe} prompt={`“${safeText || EXAMPLE_SAFE}”`} promptLang="hi" />
                 </div>
               </>
             )}
@@ -331,13 +313,8 @@ function SetupWizard() {
                     {endIssue}
                   </p>
                 )}
-                {phraseNote?.step === END_STEP && (
-                  <p role="alert" className="mt-3 rounded-[16px] bg-mustard/15 p-3 text-[0.9rem] font-bold text-mustard ring-1 ring-mustard/40">
-                    {phraseNote.text}
-                  </p>
-                )}
                 <div className="mt-3">
-                  <ClipRecorder takes={3} clips={end} onChange={(clips) => { setEnd(clips); setPhraseNote(null); }} prompt={`“${endText || EXAMPLE_END}”`} promptLang="hi" />
+                  <ClipRecorder takes={3} clips={end} onChange={setEnd} prompt={`“${endText || EXAMPLE_END}”`} promptLang="hi" />
                 </div>
               </>
             )}

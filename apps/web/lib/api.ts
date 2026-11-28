@@ -2,7 +2,6 @@ import type {
   DemoScript,
   HealthResponse,
   PhrasesResponse,
-  PlateReadResponse,
   EnrollResponse,
   RideEndResponse,
   RideStartRequest,
@@ -79,7 +78,6 @@ async function health(): Promise<ApiResult<HealthResponse>> {
 export const api = {
   health,
   demoRide: () => request<DemoScript>("/demo/ride"),
-  plateRead: (audioB64: string) => postJson<PlateReadResponse>("/plate/read", { audio_b64: audioB64 }),
   enroll: (form: FormData) => request<EnrollResponse>("/setup/enroll", { method: "POST", body: form }, 30000),
   phrases: (form: FormData) => request<PhrasesResponse>("/setup/phrases", { method: "POST", body: form }, 30000),
   wakeCheck: (body: WakeCheckRequest) => postJson<WakeCheckResponse>("/wake/check", body),

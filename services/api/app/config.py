@@ -18,8 +18,6 @@ CANCEL_SIMILARITY_MIN = 0.80
 UNCLEAR_BAND = (0.60, 0.75)
 PHRASE_MATCH_MIN = 80  # % of the phrase's words that must be heard, in order (see matching.py)
 PHRASE_MIN_WORDS = 3  # her wake and safe phrases must be at least this long
-SOUND_MATCH_MIN = 85  # % sound-skeleton similarity that also counts as "the same phrase" (real speech is misheard: "Amma main" / "Mom and")
-SOUND_MIN_LETTERS = 6  # a phrase whose consonant skeleton is shorter than this never matches by sound alone
 PHRASE_SPAN_SLACK = 2  # the words may be spread over at most (phrase length + this) spoken words
 WORD_MATCH_MIN = 85  # fuzzy score for two words to count as the same word
 ENROLL_TOO_SIMILAR_MIN = 60  # wake and safe phrases sharing this % of words are "too similar"
@@ -29,8 +27,6 @@ MAX_YES_NO_WORDS = 6  # a longer reply is not treated as a yes/no answer
 TURN_END_SILENCE_MS = 800
 MIN_SPEECH_MS = 500
 ECHO_MATCH_MIN = 90  # drop utterances that match what Hera just played
-ECHO_NOISY_MIN = 62  # ... or, for a sentence of at least ECHO_NOISY_MIN_CHARS, this much alike: the speech-to-text garbles
-ECHO_NOISY_MIN_CHARS = 12  # Hera's own voice coming back through a speaker (Kannada echoes were 65-100, real driver replies <= 44)
 ECHO_WINDOW_SECONDS = 20  # ... if Hera played it within this long
 END_WAKE_MATCH_MIN = 60  # "<wake phrase> ride khatam": the wake phrase only has to be mostly there
 TICK_SECONDS = 1.0  # how often the server checks the alarm countdown and question timeouts

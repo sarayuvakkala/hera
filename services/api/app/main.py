@@ -7,7 +7,6 @@ import base64
 import binascii
 import contextlib
 import json
-import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -80,16 +79,6 @@ async def lifespan(_: FastAPI):
         sink = app.state.alerts
         if sink is not None and hasattr(sink, "aclose"):
             await sink.aclose()
-
-
-# The app's own log lines (hera.*) must show up in `docker logs`. They hold numbers and codes only, never what
-# anyone said (PRD section 7).
-_log = logging.getLogger("hera")
-if not _log.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
-    _log.addHandler(_handler)
-    _log.setLevel(logging.INFO)
 
 
 app = FastAPI(title="Hera API", version="0.2.0", lifespan=lifespan)
