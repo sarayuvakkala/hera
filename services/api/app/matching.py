@@ -25,7 +25,7 @@ from typing import Literal, Sequence
 from rapidfuzz import fuzz
 
 from . import config
-from .phrases import normalize
+from .phrases import fold, normalize
 
 # --- Sound key --------------------------------------------------------------
 _DEV_CONSONANTS = {
@@ -90,7 +90,7 @@ def same_word(a: str, b: str) -> bool:
 
 
 def _words(text: str) -> list[str]:
-    return normalize(text).split()
+    return fold(text).split()  # without the nukta dot: सफ़र and सफर are the same word
 
 
 def _lcs_len(phrase: list[str], heard: list[str]) -> int:

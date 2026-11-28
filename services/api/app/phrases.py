@@ -23,6 +23,7 @@ Matching rules (see match_fixed_phrase):
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
@@ -59,7 +60,17 @@ def normalize(text: str) -> str:
 
     Chandrabindu (बाएँ) and anusvara (बाएं) are two spellings of the same sound, so both become anusvara.
     """
+    # One spelling of composed letters (ड़ as one character or as ड + a dot), so typed and heard text compare equal.
+    text = unicodedata.normalize("NFC", text)
     return " ".join(text.lower().replace("ँ", "ं").translate(_STRIP).split())
+
+
+def fold(text: str) -> str:
+    """`normalize`, and also without the nukta dot, so सफ़र = सफर, ख़त्म = खत्म, साड़ी = साडी. For comparing, never for showing.
+
+    Keyboards and speech-to-text disagree about the dot; a phrase must not fail because of it.
+    """
+    return normalize(unicodedata.normalize("NFC", unicodedata.normalize("NFD", text).replace("\u093c", "")))
 
 
 # Order is priority: the first phrase that matches wins, so the more specific one goes first.
@@ -198,6 +209,24 @@ SYSTEM_LINES: dict[str, dict[str, str]] = {
         "kn-IN": "ನಮಸ್ಕಾರ, ಈ ಪ್ರಯಾಣವನ್ನು ಕುಟುಂಬದೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲಾಗಿದೆ, ಲೈವ್ ಟ್ರ್ಯಾಕ್ ಆಗುತ್ತದೆ.",
         "hi-IN": "राइड शुरू हो गई है। ट्रिप परिवार के साथ शेयर कर दी गई है।",
     },
+    # Said when the place she named could not be found on the map. She is asked to say it again.
+    "destination_unclear": {
+        "hi-IN": "मुझे यह जगह नहीं मिली। कृपया जगह का नाम फिर से बताइए।",
+        "en-IN": "I could not find that place. Please say the place name again.",
+    },
+    # Said when she answers "no" to a fare quoted for a place found on the map: the place was probably wrong.
+    "destination_again": {
+        "hi-IN": "ठीक है। कृपया जगह का नाम फिर से बताइए।",
+        "en-IN": "Okay. Please say the place name again.",
+    },
+    # The long-stop check-in. It says what happened: a stop, not a changed route.
+    "long_stop_rider": {
+        "hi-IN": "ऑटो काफ़ी देर से रुका है। सब ठीक है?",
+        "en-IN": "The auto has been stopped for a long time. Are you okay?",
+    },
+    "long_stop_driver": {
+        "kn-IN": "ಯಾಕೆ ನಿಲ್ಲಿಸಿದ್ದೀರಿ? ದಯವಿಟ್ಟು ಮುಂದೆ ಹೋಗಿ.",
+    },
     "route_check_driver": {
         "kn-IN": "ದಾರಿ ಬದಲಾಗಿದೆ, ದಯವಿಟ್ಟು ಮುಖ್ಯ ರಸ್ತೆಗೆ ಬನ್ನಿ.",
     },
@@ -214,6 +243,11 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "hi-IN": "मीटर से किराया लगभग ₹{meter} होगा। ठीक है?",
         "en-IN": "The meter fare will be about ₹{meter}. Is that okay?",
         "kn-IN": "ಮೀಟರ್ ಪ್ರಕಾರ ಬಾಡಿಗೆ ಸುಮಾರು ₹{meter} ಆಗುತ್ತದೆ. ಸರಿಯೇ?",
+    },
+    # The quote when the destination was found on the map: the place is read back so a mishearing is caught.
+    "fare_quote_place": {
+        "hi-IN": "{place}, लगभग {km} किलोमीटर। मीटर से किराया लगभग ₹{meter} होगा। ठीक है?",
+        "en-IN": "{place}, about {km} km. The meter fare will be about ₹{meter}. Is that okay?",
     },
     "fare_dispute_rider": {
         "hi-IN": "ड्राइवर ₹{quoted} मांग रहे हैं, मीटर का किराया ₹{meter} है। मीटर से चलें, या ₹{quoted} मान लें?",

@@ -13,6 +13,7 @@ services:
       - hera-cache:/app/.cache  # the speaker model and cached audio survive restarts
     environment:
       SPEAKER_VERIFICATION: ${SPEAKER_VERIFICATION:-auto}
+      PLACES_LOOKUP: ${PLACES_LOOKUP:-on}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       WISPR_API_KEY: ${WISPR_API_KEY:-}
       STT_PROVIDER: ${STT_PROVIDER:-sarvam}

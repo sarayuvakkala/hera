@@ -8,6 +8,8 @@ import pytest
 
 # Tests never download or load a real speaker model (individual tests build their own fake one).
 os.environ.setdefault("SPEAKER_VERIFICATION", "off")
+# ... and never reach the map services: every ride in a test uses the demo route unless the test gives it a fake finder.
+os.environ.setdefault("PLACES_LOOKUP", "off")
 
 
 @pytest.hookimpl(tryfirst=True)

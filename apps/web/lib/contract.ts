@@ -210,6 +210,9 @@ export interface FareEvent {
   state: FareState;
   meter: number;
   quoted: number | null;
+  /** The place she named, when the server found it on the map (absent or null for the demo route). */
+  destination?: string | null;
+  distance_km?: number | null;
 }
 
 export type RouteAlertState = "asking" | "ok" | "escalating";

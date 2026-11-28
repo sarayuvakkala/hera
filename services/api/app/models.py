@@ -184,6 +184,9 @@ class FareEvent(BaseModel):
     state: Literal["quoted", "locked", "disputed"]
     meter: int
     quoted: int | None = None
+    # Only when the place she named was found on the map (so the app can name it, and not a hard-coded demo place).
+    destination: str | None = None
+    distance_km: float | None = None
 
 
 class RouteAlertEvent(BaseModel):
