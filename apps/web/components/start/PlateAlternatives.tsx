@@ -12,7 +12,7 @@ const BUTTON =
   "press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3 px-2 text-[0.95rem] font-bold ring-1 ring-peach/20 disabled:opacity-50";
 
 /**
- * Two ways to give the number plate without typing, next to the QR scan:
+ * Two ways to give the number plate without typing (typing stays below them):
  *   - point the in-app camera at the back of the auto (read on her phone; nothing is saved or uploaded)
  *   - say the number (a short recording goes to Hera's server to be turned into text, then is dropped)
  * Either way the app reads the number back to her before anything starts, so a misread is caught.

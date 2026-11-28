@@ -5,7 +5,7 @@ You are working on Hera's frontend. Read `/PRD.md` (especially sections 5, 6, 7,
 ## Stack
 - Next.js (App Router) + TypeScript (strict) + Tailwind CSS. Package manager: `pnpm`.
 - Mic: `getUserMedia` with `echoCancellation`, `noiseSuppression` on. VAD: `@ricky0123/vad-web` (Silero) gives 16 kHz mono speech segments → encode 16-bit WAV → base64.
-- Map strip: Leaflet + OpenStreetMap. QR: `@zxing/browser`. Audio out: Web Audio queue.
+- Map strip: Leaflet + OpenStreetMap. Plate: in-app camera read on the phone with tesseract.js (bundled under /ocr), or spoken (`POST /plate/read`), or typed. Audio out: Web Audio queue.
 - Own code only: this is not a template with small edits (we need 300+ lines of our own).
 
 ## Commands
@@ -51,7 +51,7 @@ Time-boxes in brackets. Must-haves first.
 **Tomorrow afternoon**
 - [ ] SOS-safe handling (above) + **Alert log** screen.
 - [ ] Fallback chips (`chips` event) and hold-to-talk (`source: "hold"`).
-- [ ] QR scan of the auto's card, falling back to a spoken or typed plate.
+- [ ] Number plate by in-app camera, by voice, or typed (no QR: most autos have none). Always read it back.
 - [ ] Setup flow: language, contacts, consent tick, 3 reading clips, wake phrase and safe phrase ×3 each, store voiceprint and `voice_id` in **IndexedDB** only.
 - [ ] Idle listening for the wake phrase through `POST /wake/check`; on a match, call `POST /ride/start`.
 - [ ] Summary screen and (only if time) complaint view.

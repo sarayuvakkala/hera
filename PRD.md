@@ -60,7 +60,7 @@ Prototype languages: Hindi (`hi-IN`), English (`en-IN`), Kannada (`kn-IN`), set 
 
 **Goals (Round 2 must-have):** wake phrase starts the ride; hands-free hi⇄kn translation; fare lock; route watch via simulate buttons; silent safe-phrase SOS with alerts; deployed; one-command Docker start.
 
-**Time-boxed, with fallbacks:** speaker verification (fallback: route by language), voice cloning (fallback: neutral Bulbul voice), QR scan (fallback: spoken or typed plate).
+**Time-boxed, with fallbacks:** speaker verification (fallback: route by language), voice cloning (fallback: neutral Bulbul voice), plate by camera (fallback: spoken or typed plate).
 
 **Only if time:** complaint draft; Wispr Flow API adapter (only if access is approved).
 
@@ -102,7 +102,7 @@ All thresholds live in one config (`services/api/app/config.py`) and are mirrore
 
 1. **Setup (once).** She says her language aloud and enters two contacts (typed or dictated). After a consent tick she reads three sentences (about 20 s). The voiceprint and cloning sample stay **on her device**. She then records two personal phrases, three times each: a **wake phrase** (e.g. "Chalo Meera, ride shuru karo") and a **secret safe phrase** that sounds natural but is **distinctive** (e.g. "Amma, kal neeli saree dhulwa dena"). Setup rejects a phrase that is: under three words; not the same across her three recordings; too alike the other phrase; a built-in command (Hera help, Hera cancel, a yes/no word); or too much like **everyday speech**. That last rule matters: a natural sentence such as "main das minute mein pahunch jaungi" (I'll be there in ten minutes) matches 6 of the 7 words of an obvious safe phrase, which is enough for the 80% rule, so it would raise a silent alarm whenever she said it normally. How matching works: at least 80% of the phrase's words, in order, within a short window (so one word like "Amma" never matches), compared by sound so a phrase recorded in Devanagari still matches English letters and the reverse.
 
-2. **Start ride.** She says her wake phrase; accepted only if her voice matches (≥ `WAKE_SIMILARITY_MIN`). **One trigger starts everything:** she gives the auto's number plate in whichever way suits her: **photograph the back plate** (read on her phone), **say it out loud**, **type or dictate it**, or scan an auto's QR card where a city programme provides one (QR codes that carry the plate are not on most autos, so it is a bonus, not the main path), Hera reads it back ("KA 05 AB 1234, sahi hai?"), shares the trip, starts listening, and announces in a neutral Kannada voice: *"Namaskara, ee ride family jote share aagide, live track aagutte."* (**have a Kannada speaker check this line**).
+2. **Start ride.** She says her wake phrase; accepted only if her voice matches (≥ `WAKE_SIMILARITY_MIN`). **One trigger starts everything:** she gives the auto's number plate in whichever of three ways suits her: **the in-app camera** pointed at the back plate (read on her phone), **saying it out loud**, or **typing or dictating it**. There is no QR scan: most autos have no QR card that carries the plate (decided 28 Nov), Hera reads it back ("KA 05 AB 1234, sahi hai?"), shares the trip, starts listening, and announces in a neutral Kannada voice: *"Namaskara, ee ride family jote share aagide, live track aagutte."* (**have a Kannada speaker check this line**).
 
 3. **Destination and fare.** She says "Indiranagar metro jaana hai." Hera plays the Kannada in her cloned voice, computes the meter fare from the mock route, and tells each person in their own language: "Meter fare about ₹126. OK?" Accept haan, yes, OK, haudu, sari. Both yes → show a **"Fare locked ₹126"** card. If the driver quotes more ("200 aagutte"), offer her buttons: Accept ₹200 / Use meter / End ride.
 
@@ -155,7 +155,7 @@ All thresholds live in one config (`services/api/app/config.py`) and are mirrore
 - **Next.js (App Router) + TypeScript (strict) + Tailwind CSS.** Not a bare `create-next-app`: it must be our own code.
 - **Mobile frame:** content max-width 430 px, centred, with a phone-frame look on desktop; mobile-first, large text, high contrast, one-handed.
 - **Mic capture:** `getUserMedia` with echoCancellation and noiseSuppression on. Silero VAD in the browser (`@ricky0123/vad-web`) gives 16 kHz mono speech segments; encode to 16-bit WAV and send base64.
-- **Map strip:** Leaflet + OpenStreetMap tiles. **QR scan:** `@zxing/browser`. **Playback:** Web Audio queue.
+- **Map strip:** Leaflet + OpenStreetMap tiles. **Plate reading:** tesseract.js, on the phone (bundled, offline). **Playback:** Web Audio queue.
 - **Deploy:** Vercel (HTTPS needed for the mic; `localhost` counts as secure for Docker).
 - **Docker:** `apps/web/Dockerfile` (Next.js standalone output, Node 20, port 3000).
 
@@ -347,7 +347,7 @@ The silent alarm appears only as `sos_state` events (`alerting`, `countdown`, th
 |---|---|---|
 | **Tonight, 27 Nov** | Next.js scaffold, mobile frame, design tokens, all 4 screens on mock data, deploy skeleton to Vercel | Freeze this contract; FastAPI scaffold with `/health` live on HF Spaces; Sarvam STT → translate → TTS round trip; Telegram bot created; **email Wispr for API access** |
 | **Tomorrow morning** | Mic capture and VAD turns, WebSocket client, transcript bubbles, audio playback queue, map and simulate buttons, fare card | Ride state machine over WebSocket; wake and safe-phrase matching; fare and route-deviation engine; SOS escalation to Telegram and simulated 112 audio |
-| **Tomorrow afternoon** | SOS-safe UI (no visible change), Alert log, fallback chips, hold-to-talk, QR scan, Summary | Speaker verification (time-box 2 h, else language routing); voice cloning (time-box 1.5 h, else Bulbul); integration with Deepak; thresholds tuned on recorded auto noise |
+| **Tomorrow afternoon** | SOS-safe UI (no visible change), Alert log, fallback chips, hold-to-talk, plate camera, Summary | Speaker verification (time-box 2 h, else language routing); voice cloning (time-box 1.5 h, else Bulbul); integration with Deepak; thresholds tuned on recorded auto noise |
 | **Tomorrow 4–6 pm** | Final polish; `apps/web` Dockerfile verified; Vercel deploy; test on both phones over HTTPS; screen recordings for the video | `docker compose up` from a fresh clone with **no `.env`** shows the main screen on :3000; demo-ride assets committed; HF deploy; video on YouTube; pitch deck PDF; submission |
 | **Both, always** | Dictate every prompt, spec and commit message with Wispr Flow; keep your own log | same |
 
