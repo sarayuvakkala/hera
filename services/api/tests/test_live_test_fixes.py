@@ -1,4 +1,4 @@
-"""What the first live test with a real phone found (28 Nov, Hyderabad):
+"""What the first live test with a real phone found (28 Nov):
 the driver's "10 more minutes" locked the fare at Rs 10; a phone on a desk asked "Route changed?" after 3 minutes and then
 told her family; her safe phrase, cancel and end phrase seemed to do nothing, with no trace of why."""
 
