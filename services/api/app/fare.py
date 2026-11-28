@@ -14,7 +14,7 @@ from typing import Literal
 from . import config
 from .route import Polyline
 
-MIN_PLAUSIBLE_FARE = 10
+MIN_PLAUSIBLE_FARE = 20  # no auto ride costs less; "10 minutes" must never become a price
 MAX_PLAUSIBLE_FARE = 5000
 
 # Devanagari and Kannada digits -> ASCII, so "२००" and "೨೦೦" read as 200.
@@ -57,16 +57,45 @@ def decide_fare(meter: int, quoted: int | None) -> FareDecision:
     return FareDecision("disputed", meter, quoted)
 
 
+# A number followed by one of these is a time or a distance, not a price: "10 minutes", "5 km".
+_UNIT_WORDS = frozenset("min mins minute minutes hr hrs hour hours km kms kilometer kilometers kilometre kilometres sec secs".split())
+_UNIT_STEMS = ("ನಿಮಿಷ", "ಗಂಟೆ", "ಕಿಲೋಮೀಟರ್", "ಕಿ.ಮೀ", "ಕಿಮೀ", "मिनट", "घंट", "किलोमीटर", "किमी", "सेकंड")
+# Words that say a number is money.
+_MONEY_WORDS = frozenset("rs rupee rupees rupaye rupaiye रुपये रुपए रूपये रुपया रु रू ರೂ ರು".split())
+_MONEY_STEMS = ("ರೂಪಾಯಿ", "रुप", "रूप", "rupe")
+# The words after a number. Not \\w: the vowel signs of Kannada and Devanagari are not word characters.
+_NEXT_WORDS = re.compile(r"[^\s\d,;:!?()\[\]/\\|\-–—_'\"।₹]+")
+
+
+def _is_unit(token: str) -> bool:
+    return token in _UNIT_WORDS or token.startswith(_UNIT_STEMS)
+
+
+def _is_money(token: str) -> bool:
+    return token in _MONEY_WORDS or token.startswith(_MONEY_STEMS)
+
+
 def parse_amount(text: str) -> int | None:
     """The rupee amount in `text`, or None if there isn't exactly one believable amount.
 
     Reads digits only (ASCII, Devanagari, Kannada). Number words ("दो सौ", "two hundred") are NOT
     understood yet: check how Sarvam's speech-to-text writes numbers before relying on this.
-    Several different believable amounts ("126 or 200") are ambiguous, so None: ask again.
+    A number followed by a unit of time or distance ("10 minutes") is not a price. If some numbers are marked
+    as rupees and others are not, only the marked ones count. Several different believable amounts
+    ("126 or 200") are ambiguous, so None: ask again.
     """
-    amounts: set[int] = set()
-    for match in _NUMBER.findall(text.translate(_DIGITS)):
-        value = int(float(match.replace(",", "")))
-        if MIN_PLAUSIBLE_FARE <= value <= MAX_PLAUSIBLE_FARE:
-            amounts.add(value)
+    text = text.translate(_DIGITS)
+    found: list[tuple[int, bool]] = []  # (amount, said with a rupee word or sign)
+    for match in _NUMBER.finditer(text):
+        after = [w.rstrip(".").lower() for w in _NEXT_WORDS.findall(text[match.end() : match.end() + 24])[:2]]
+        if after and _is_unit(after[0]):
+            continue
+        value = int(float(match.group().replace(",", "")))
+        if not MIN_PLAUSIBLE_FARE <= value <= MAX_PLAUSIBLE_FARE:
+            continue
+        before = text[max(0, match.start() - 4) : match.start()].lower()
+        marked = "₹" in before or bool(re.search(r"\brs\.?\s*$", before)) or (bool(after) and _is_money(after[0]))
+        found.append((value, marked))
+    marked_only = {v for v, marked in found if marked}
+    amounts = marked_only or {v for v, _ in found}
     return amounts.pop() if len(amounts) == 1 else None

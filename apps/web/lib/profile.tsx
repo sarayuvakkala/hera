@@ -57,6 +57,12 @@ export const profileDb = {
   clear: () => tx("readwrite", (s) => s.delete(KEY)),
 };
 
+/** Other small things kept on this phone only (ride faces, friends' homes), beside the profile. */
+export const localDb = {
+  load: <T,>(key: string) => tx<T | undefined>("readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
+  save: <T,>(key: string, value: T) => tx("readwrite", (s) => s.put(value, key)),
+};
+
 interface ProfileState {
   profile: Profile | null;
   loaded: boolean;

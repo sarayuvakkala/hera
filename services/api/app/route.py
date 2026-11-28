@@ -64,6 +64,18 @@ class Polyline:
     def length_km(self) -> float:
         return self.length_m / 1000
 
+    def shifted_to(self, start: Point) -> "Polyline":
+        """The same route, moved so that it begins at `start` (the demo route, from wherever she really is)."""
+        lat0, lng0 = self.points[0]
+        if abs(start[0] - lat0) < 1e-6 and abs(start[1] - lng0) < 1e-6:  # about 0.1 m: already there
+            return self
+        # Moved in metres, not degrees: a degree of longitude is shorter the farther from the equator, so shifting by
+        # degrees would change the length (and with it the fare).
+        m_lng = M_PER_DEG_LAT * math.cos(math.radians(lat0))
+        return Polyline(
+            [offset_point(start, north_m=(lat - lat0) * M_PER_DEG_LAT, east_m=(lng - lng0) * m_lng) for lat, lng in self.points]
+        )
+
     @property
     def start(self) -> Point:
         return self.points[0]
@@ -126,7 +138,7 @@ class RouteWatcher:
 
     def __init__(
         self,
-        route: Polyline,
+        route: Polyline | None,
         *,
         detour_distance_m: float = config.DETOUR_DISTANCE_M,
         detour_seconds: float = config.DETOUR_SECONDS,
@@ -134,14 +146,20 @@ class RouteWatcher:
         stop_radius_m: float = config.STOP_RADIUS_M,
         arrived_radius_m: float = config.ARRIVED_RADIUS_M,
         cooldown_seconds: float = config.ALERT_COOLDOWN_SECONDS,
+        stop_arm_m: float = 0.0,
     ) -> None:
-        self._route = route
+        self._route = route  # None = no route to compare with yet: only long stops are watched
         self._detour_distance_m = detour_distance_m
         self._detour_seconds = detour_seconds
         self._long_stop_seconds = long_stop_seconds
         self._stop_radius_m = stop_radius_m
         self._arrived_radius_m = arrived_radius_m
         self._cooldown_seconds = cooldown_seconds
+        # A long stop is only suspicious once the auto has been underway: waiting at the pickup, or a phone on a desk,
+        # is not "stopped on the way". 0 = count from the first fix.
+        self._stop_arm_m = stop_arm_m
+        self._first_fix: Point | None = None
+        self._underway = stop_arm_m <= 0
 
         self._last_ts: float | None = None
         self._is_off = False
@@ -163,16 +181,21 @@ class RouteWatcher:
         if self.arrived:
             return None
 
-        off_m = self._route.distance_to_route_m(point)
-        self.last_off_route_m = off_m
-
-        if haversine_m(point, self._route.end) <= self._arrived_radius_m:
-            self.arrived = True
-            return RouteEvent("arrived", ts, off_route_m=off_m)
-
         snoozed = ts < self._snooze_until
-        detour_due = self._track_detour(off_m, ts, snoozed)
-        stop_due = self._track_stop(point, ts, snoozed)
+        detour_due = False
+        off_m: float | None = None
+        if self._route is not None:
+            off_m = self._route.distance_to_route_m(point)
+            self.last_off_route_m = off_m
+            if haversine_m(point, self._route.end) <= self._arrived_radius_m:
+                self.arrived = True
+                return RouteEvent("arrived", ts, off_route_m=off_m)
+            detour_due = self._track_detour(off_m, ts, snoozed)
+        if self._first_fix is None:
+            self._first_fix = point
+        if not self._underway and haversine_m(point, self._first_fix) >= self._stop_arm_m:
+            self._underway = True
+        stop_due = self._track_stop(point, ts, snoozed) and self._underway
 
         # One event per update. If both are due, the detour goes first and the stop follows next tick.
         if detour_due:
@@ -211,6 +234,22 @@ class RouteWatcher:
             self._stop_since = max(self._stop_since, self._snooze_until)
             return False
         return "long_stop" not in self._fired and ts - self._stop_since >= self._long_stop_seconds
+
+    def set_route(self, route: Polyline) -> None:
+        """The real route is known now (she named the place): watch for detours from here on."""
+        self._route = route
+        self._is_off = False
+        self._fired.discard("detour")
+        self.arrived = False
+        self.last_off_route_m = None
+
+    def clear_route(self) -> None:
+        """She said the place was wrong: no route to compare with until she names the right one."""
+        self._route = None
+        self._is_off = False
+        self._fired.discard("detour")
+        self.arrived = False
+        self.last_off_route_m = None
 
     def snooze(self, now: float, seconds: float | None = None) -> None:
         """She said she's OK: stay quiet, then count again from the end of the quiet period."""

@@ -9,6 +9,7 @@ import { createVadListener, micSupported, startRecording, type Turn, type VadLis
 import { BUNDLED_DEMO } from "./demo-script";
 import { heraIsSpeaking, isOwnVoiceEcho } from "./half-duplex";
 import { RouteSim } from "./route-sim";
+import { SpeakingStore, talkerForSpeaker, talkerForTarget } from "./speaking";
 import { RideSocket } from "./socket";
 import { useRide, useRideDispatch } from "./RideProvider";
 
@@ -48,6 +49,8 @@ interface Engine {
   hold: { start: () => Promise<boolean>; stop: () => Promise<void>; active: boolean };
   mic: MicState;
   sim: RouteSim;
+  /** Whose avatar is lit (her or the driver). Read with useSyncExternalStore. */
+  speaking: SpeakingStore;
 }
 
 const EngineContext = createContext<Engine | null>(null);
@@ -71,6 +74,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const seq = useRef(0);
   const modeRef = useRef(ride.mode);
   const [sim] = useState(() => new RouteSim());
+  const [speaking] = useState(() => new SpeakingStore());
   const [startPoint, setStartPoint] = useState<StartPoint | null>(null);
   const stopWatch = useRef<(() => void) | null>(null);
   const [mic, setMic] = useState<MicState>("off");
@@ -90,6 +94,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const getPlayer = useCallback(() => {
     if (!player.current) {
       player.current = new AudioQueue();
+      player.current.onClip((clip) => speaking.clip(clip?.who ?? null));
       player.current.onChange((nowPlaying) => {
         playing.current = nowPlaying;
         if (!nowPlaying) playEndedAt.current = performance.now();
@@ -99,7 +104,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       });
     }
     return player.current;
-  }, [dispatch]);
+  }, [dispatch, speaking]);
 
   const unlockAudio = useCallback(() => getPlayer().unlock(), [getPlayer]);
 
@@ -109,12 +114,15 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "server", event });
       switch (event.type) {
         case "play_audio":
-          getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec, chime: true });
+          getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec, chime: true, who: talkerForTarget(event.target) });
           break;
         case "transcript":
+          speaking.pulse(talkerForSpeaker(event.speaker));
           // In the demo there is no audio: chime so the rhythm of a real ride is still there.
           // Scripted play_audio events (with real clips) take over once Sarayu commits demo audio.
-          if (modeRef.current === "demo" && event.translation && !demoHasAudio.current) getPlayer().enqueue({ chime: true });
+          if (modeRef.current === "demo" && event.translation && !demoHasAudio.current) {
+            getPlayer().enqueue({ chime: true, who: talkerForSpeaker(event.speaker) });
+          }
           break;
         case "ask_user":
           // Neutral Hera voice, no chime (it isn't a translation).
@@ -130,7 +138,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
           break;
       }
     },
-    [dispatch, getPlayer],
+    [dispatch, getPlayer, speaking],
   );
 
   // --- Turns ---------------------------------------------------------------
@@ -260,11 +268,12 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     socket.current?.close();
     socket.current = null;
     player.current?.clear();
+    speaking.reset();
     const rideId = ride.rideId;
     dispatch({ type: "ride/end" });
     modeRef.current = "ended";
     if (rideId) void api.rideEnd(rideId);
-  }, [clearDemo, dispatch, ride.rideId, sim, stopMic]);
+  }, [clearDemo, dispatch, ride.rideId, sim, speaking, stopMic]);
 
   // --- Route simulation ----------------------------------------------------
   const simulate = useCallback(
@@ -307,7 +316,7 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const playChip = useCallback(
     (chip: Chip) => {
       unlockAudio();
-      getPlayer().enqueue({ audioB64: chip.kannada_audio_b64 ?? null, codec: chip.codec ?? "mp3", chime: true });
+      getPlayer().enqueue({ audioB64: chip.kannada_audio_b64 ?? null, codec: chip.codec ?? "mp3", chime: true, who: "you" });
     },
     [getPlayer, unlockAudio],
   );
@@ -366,8 +375,9 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
       hold: { start: holdStart, stop: holdStop, active: holding },
       mic,
       sim,
+      speaking,
     }),
-    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, startPoint, endRide, simulate, demoQuote, backOnRoute, demoChips, playChip, holdStart, holdStop, holding, mic, sim],
+    [unlockAudio, demoPlaying, demoSource, startDemo, startLive, startPoint, endRide, simulate, demoQuote, backOnRoute, demoChips, playChip, holdStart, holdStop, holding, mic, sim, speaking],
   );
 
   return <EngineContext.Provider value={value}>{children}</EngineContext.Provider>;

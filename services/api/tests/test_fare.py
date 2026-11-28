@@ -80,6 +80,11 @@ def test_lock_at_meter():
         ("2 km, 200", 200),  # 2 is too small to be a fare
         ("126 126", 126),  # the same number twice is still one amount
         ("meter fare is 126.00", 126),
+        ("120 ರೂಪಾಯಿ ಆಗುತ್ತೆ ಮೇಡಂ.", 120),
+        ("ಇನ್ನೂ 10 ನಿಮಿಷ ಆಗುತ್ತೆ, 120 ರೂಪಾಯಿ", 120),  # the minutes are not the price
+        ("15 minutes, Rs 150", 150),
+        ("5 km 100 rupees", 100),
+        ("30 ರೂಪಾಯಿ ಆಗುತ್ತೆ ಮೇಡಂ.", 30),
     ],
 )
 def test_parse_amount(text, amount):
@@ -96,6 +101,16 @@ def test_parse_amount(text, amount):
         "5",  # too small to be a fare
         "100000",  # too big
         "126 or 200",  # two believable amounts: ambiguous, ask again
+        "ಇನ್ನೂ 10 ನಿಮಿಷ ಆಗುತ್ತೆ ಮೇಡಂ.",  # "10 more minutes": a live test locked the fare at Rs 10 on this
+        "ಇನ್ನೂ 30 ನಿಮಿಷ ಆಗುತ್ತೆ",
+        "it will take 25 minutes",
+        "about 40 min",
+        "2 hours",
+        "it is 12 km away",
+        "ಹತ್ತು ಕಿಲೋಮೀಟರ್ 20 ಕಿ.ಮೀ",
+        "10 मिनट लगेंगे",
+        "20 घंटे",
+        "15",  # below the lowest believable fare
     ],
 )
 def test_parse_amount_gives_up_instead_of_guessing(text):

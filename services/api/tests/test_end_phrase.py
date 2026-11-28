@@ -162,10 +162,18 @@ async def test_another_voice_in_her_language_does_not_end_it_either():
 
 
 async def test_a_weak_match_of_her_voice_does_not_end_it():
-    voice = ScriptedVoice({END: VoiceResult("you", config.WAKE_SIMILARITY_MIN - 0.05)})
+    voice = ScriptedVoice({END: VoiceResult("you", config.END_SIMILARITY_MIN - 0.05)})
     h = await with_end(voice=voice)
     await h.say(END)
     assert h.ride.state is RideState.RIDING
+
+
+async def test_her_real_voice_on_a_phone_does_end_it():
+    """A live test scored her own end phrase at 0.50 and 0.5x on a phone: the bar is 0.60 so a good take ends the ride."""
+    voice = ScriptedVoice({END: VoiceResult("you", 0.62)})
+    h = await with_end(voice=voice)
+    await h.say(END)
+    assert h.ride.state is RideState.ENDED
 
 
 async def test_she_cannot_end_the_ride_with_her_end_phrase_during_an_alarm():

@@ -64,7 +64,13 @@ export async function createVadListener(handlers: VadHandlers): Promise<VadListe
   return {
     start: () => vad.start(),
     pause: () => vad.pause(),
-    destroy: () => vad.destroy(),
+    destroy: async () => {
+      try {
+        await vad.destroy();
+      } catch {
+        // The mic never fully started (or is already gone): nothing left to release.
+      }
+    },
   };
 }
 
