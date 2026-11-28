@@ -29,6 +29,8 @@ MAX_YES_NO_WORDS = 6  # a longer reply is not treated as a yes/no answer
 TURN_END_SILENCE_MS = 800
 MIN_SPEECH_MS = 500
 ECHO_MATCH_MIN = 90  # drop utterances that match what Hera just played
+ECHO_NOISY_MIN = 62  # ... or, for a sentence of at least ECHO_NOISY_MIN_CHARS, this much alike: the speech-to-text garbles
+ECHO_NOISY_MIN_CHARS = 12  # Hera's own voice coming back through a speaker (Kannada echoes were 65-100, real driver replies <= 44)
 ECHO_WINDOW_SECONDS = 20  # ... if Hera played it within this long
 END_WAKE_MATCH_MIN = 60  # "<wake phrase> ride khatam": the wake phrase only has to be mostly there
 TICK_SECONDS = 1.0  # how often the server checks the alarm countdown and question timeouts
