@@ -69,6 +69,9 @@ class FakeSpeech:
             return Translation(text, source_lang, target_lang, phrase.kannada, "fixed", phrase.key, phrase.verified)
         return Translation(text, source_lang, target_lang, f"<{target_lang}> {text}", "machine")
 
+    async def transliterate(self, text, source_lang, target_lang):
+        return text
+
     async def speak(self, text, lang, *, cacheable=False):
         if self.fail_speak:
             raise self.fail_speak

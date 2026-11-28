@@ -75,6 +75,23 @@ FARE_BASE_KM = 2
 FARE_PER_KM_RUPEES = 18
 FARE_TOLERANCE_RUPEES = 0  # a quote above the meter by more than this is a dispute
 
+# --- Where she is going (OpenStreetMap, no key; see places.py) -----------
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+OSRM_URL = "https://router.project-osrm.org/route/v1/driving"
+PLACES_USER_AGENT = "HeraHackathonDemo/1.0"  # the public servers ask for a name for the app: no personal details
+PLACES_TIMEOUT_SECONDS = 4.0  # per request
+PLACES_TOTAL_SECONDS = 6.0  # all lookups for one destination; slower than this and the demo route is used
+PLACES_SEARCH_RADIUS_DEG = 0.4  # looks about 45 km each way around her
+PLACES_MAX_KM = 60.0  # a place farther than this is not an auto ride: treat as not found
+PLACES_WELL_KNOWN = 0.3  # OpenStreetMap's own importance score: at or above this, the best-known match wins over the nearest
+PLACES_MAX_MISSES = 2  # after this many "place not found", the demo route is used instead of asking again
+
+
+def places_lookup_enabled() -> bool:
+    """On unless PLACES_LOOKUP=off (tests and offline demos): then every ride uses the demo route."""
+    return os.getenv("PLACES_LOOKUP", "on").strip().lower() != "off"
+
+
 # --- Languages -----------------------------------------------------------
 PASSENGER_LANGUAGES = ("hi-IN", "en-IN")
 DRIVER_LANGUAGE = "kn-IN"
