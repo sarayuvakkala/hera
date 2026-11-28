@@ -11,6 +11,7 @@ import { formatPlate, normalisePlate } from "@/lib/format";
 import { shareTripText, waShareUrl } from "@/lib/share";
 import { exitFast, springPop, springSoft } from "@/lib/motion";
 import { Sheet } from "@/components/ui/Sheet";
+import { PlateAlternatives } from "./PlateAlternatives";
 import { PlateScanner, plateFromText } from "./PlateScanner";
 
 type Phase = "plate" | "confirm" | "starting" | "unavailable";
@@ -90,6 +91,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                   <ScanLine aria-hidden className="size-5" /> Scan the QR card
                 </button>
               )}
+              <PlateAlternatives onPlate={accept} onBusy={() => setScan(false)} />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

@@ -71,6 +71,12 @@ export interface PhrasesResponse {
   message?: string | null;
 }
 
+/** POST /plate/read (JSON: audio_b64 = a short WAV of her saying the number plate) */
+export interface PlateReadResponse {
+  /** "KA05AB1234", or null when no plate could be made of what she said. */
+  plate: string | null;
+}
+
 /** POST /wake/check */
 export interface WakeCheckRequest {
   audio_b64: string;
