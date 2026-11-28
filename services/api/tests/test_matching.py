@@ -265,21 +265,47 @@ def test_recordings_that_disagree_are_rejected():
     assert (result.accepted, result.reason) == (False, "not_consistent")
 
 
-def test_one_bad_recording_out_of_three_is_enough_to_reject():
+def test_one_bad_recording_out_of_three_is_tolerated_and_the_two_that_agree_win():
     result = validate_enrollment(
         three(SAFE)[:2] + ["haan theek hai chalo"],
         three(WAKE),
     )
-    assert (result.accepted, result.reason) == (False, "not_consistent")
+    assert result.accepted and result.wake_text == SAFE
 
 
-@pytest.mark.parametrize(
-    "wake",
-    [[], [WAKE, WAKE], [WAKE, "", WAKE], [WAKE, "   ", WAKE], [WAKE] * 4],
-)
-def test_missing_or_empty_recordings_are_rejected(wake):
+def test_three_recordings_that_all_differ_are_rejected():
+    result = validate_enrollment(
+        [SAFE, "mausam bahut accha hai aaj", "kal office jaana hai mujhe"],
+        three(WAKE),
+    )
+    assert (result.accepted, result.reason, result.field) == (False, "not_consistent", "wake")
+
+
+@pytest.mark.parametrize("wake", [[], [WAKE, WAKE], [WAKE] * 4])
+def test_the_wrong_number_of_recordings_is_rejected(wake):
     result = validate_enrollment(wake, three(SAFE))
     assert (result.accepted, result.reason) == (False, "not_consistent")
+
+
+@pytest.mark.parametrize("wake", [[WAKE, "", WAKE], [WAKE, "   ", WAKE]])
+def test_one_empty_recording_is_tolerated(wake):
+    assert validate_enrollment(wake, three(SAFE)).accepted
+
+
+@pytest.mark.parametrize("wake", [["", "", WAKE], [WAKE, "  ", ""], ["", "", ""]])
+def test_two_or_more_empty_recordings_are_rejected(wake):
+    result = validate_enrollment(wake, three(SAFE))
+    assert (result.accepted, result.reason, result.field) == (False, "not_consistent", "wake")
+
+
+def test_a_rejection_says_which_phrase_and_why_in_a_fixed_sentence():
+    result = validate_enrollment(three(WAKE), three("main das minute mein pahunch jaungi"))
+    assert (result.accepted, result.field, result.cause) == (False, "safe", "everyday")
+    assert "safe phrase" in result.message and "everyday" in result.message
+    assert "pahunch" not in result.message  # never what she said
+    wake_safe = validate_enrollment(three("amma kal neeli saree"), three(SAFE))
+    assert (wake_safe.field, wake_safe.cause) == ("safe", "alike_wake_safe")
+    assert "wake phrase and safe phrase" in wake_safe.message
 
 
 def test_a_wake_phrase_too_like_the_safe_phrase_is_rejected():
@@ -376,3 +402,45 @@ def test_speech_addressed_to_hera(text):
 @pytest.mark.parametrize("text", ["turn left here", "cancel the order", "I need help finding it", "Hera", "", "सीधे चलिए"])
 def test_ordinary_speech_is_not_addressed_to_hera(text):
     assert not addressed_to_hera(text)
+
+
+# --- matching by sound: real speech is misheard word by word -------------------------------------
+from app.matching import sound_score  # noqa: E402
+
+MISHEARD = [  # what the speech-to-text really returns for one spoken "Amma main start hui"
+    "अम्मा मैं स्टार्ट हुई", "Amma main start hui", "मॉम एंड स्टार्ट हुई", "Amen start hui", "Amma mein starthui",
+]
+
+
+@pytest.mark.parametrize("heard", MISHEARD)
+def test_a_misheard_take_of_a_short_phrase_still_matches_by_sound(heard):
+    assert matches_phrase(heard, "Amma mein start hui") is True
+
+
+def test_takes_misheard_word_by_word_are_accepted_as_one_phrase_at_setup():
+    result = validate_enrollment(
+        ["अम्मा मैं स्टार्ट हुई", "मॉम एंड स्टार्ट हुई", "Amma mein starthui"],
+        three(SAFE),
+    )
+    assert result.accepted, result.detail
+
+
+@pytest.mark.parametrize("sentence", [
+    "main das minute mein pahunch jaungi", "mujhe indiranagar metro jaana hai", "bhaiya meter se chalo",
+    "kitna hua bhaiya", "amma main aa rahi hoon", "start the ride please", "मौसम आज बहुत अच्छा है", "ಟ್ರಾಫಿಕ್ ಇಲ್ಲ",
+])
+def test_unrelated_sentences_never_match_a_phrase_by_sound(sentence):
+    for phrase in ("chalo meera ride shuru karo", "amma kal neeli saree dhulwa dena", "Amma mein start hui", "shaam ko chai peene chalenge"):
+        assert matches_phrase(sentence, phrase) is False, (sentence, phrase, sound_score(sentence, phrase))
+
+
+def test_a_short_skeleton_or_a_script_with_no_sound_key_never_matches_by_sound():
+    assert sound_score("aa oo ee", "aa oo ee") == 0.0  # no consonants to compare
+    assert sound_score("ಇಲ್ಲಿ ನಿಲ್ಲಿಸಿ ಬೇಗ", "ಇಲ್ಲಿ ನಿಲ್ಲಿಸಿ ಬೇಗ") == 0.0  # Kannada script: exact word matching only
+
+
+def test_two_different_phrases_do_not_agree_by_sound():
+    from app import config
+    from app.matching import _agree
+
+    assert _agree("chalo meera ride shuru karo", "amma kal neeli saree dhulwa dena") < config.PHRASE_MATCH_MIN

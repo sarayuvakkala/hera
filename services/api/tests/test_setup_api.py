@@ -66,7 +66,8 @@ def test_enroll_returns_no_voiceprint_and_says_cloning_is_unavailable(api):
     client, speech = api
     response = client.post("/setup/enroll", files=clips("clips", "r"), data={"consent": "true"})
     assert response.status_code == 200
-    assert response.json() == {"voiceprint": None, "voice_id": None, "cloning": "unavailable", "voice_sample": None}
+    assert response.json() == {"voiceprint": None, "voice_id": None, "cloning": "unavailable", "voice_sample": None,
+                               "voice_check": "unavailable"}
     assert speech.transcribed == [] and speech.spoken == []  # nothing was sent to a speech service
 
 
@@ -124,13 +125,14 @@ def test_good_recordings_are_accepted_and_the_stored_phrases_come_back(api):
     files = record(speech, [WAKE, WAKE, "chalo mera ride shuru karo"], three(SAFE))
     response = client.post("/setup/phrases", files=files, data={"voiceprint": ""})
     assert response.status_code == 200
-    assert response.json() == {"accepted": True, "wake_text": WAKE, "safe_text": SAFE, "end_text": None, "reason": None}
+    assert response.json() == {"accepted": True, "wake_text": WAKE, "safe_text": SAFE, "end_text": None, "reason": None,
+                                "field": None, "message": None}
 
 
 def test_the_response_has_exactly_the_contract_fields(api):
     client, speech = api
     body = client.post("/setup/phrases", files=record(speech, three(WAKE), three(SAFE))).json()
-    assert set(body) == {"accepted", "wake_text", "safe_text", "end_text", "reason"}
+    assert set(body) == {"accepted", "wake_text", "safe_text", "end_text", "reason", "field", "message"}
 
 
 def test_devanagari_recordings_are_accepted(api):
@@ -175,10 +177,60 @@ def test_a_rejected_phrase_is_a_normal_200_with_a_reason(api, wake, safe, reason
     assert body["wake_text"] is None and body["safe_text"] is None
 
 
-def test_a_silent_clip_makes_the_recordings_inconsistent(api):
+def test_one_silent_clip_is_tolerated(api):
     client, speech = api
     body = client.post("/setup/phrases", files=record(speech, [WAKE, "", WAKE], three(SAFE))).json()
-    assert (body["accepted"], body["reason"]) == (False, "not_consistent")
+    assert body["accepted"] is True
+
+
+def test_two_silent_clips_make_the_recordings_inconsistent_and_the_answer_says_which_phrase(api):
+    client, speech = api
+    body = client.post("/setup/phrases", files=record(speech, ["", "", WAKE], three(SAFE))).json()
+    assert (body["accepted"], body["reason"], body["field"]) == (False, "not_consistent", "wake")
+    assert "wake phrase" in body["message"] and WAKE not in body["message"]
+
+
+# --- the numbers-only log that explains a rejected phrase (never the words) ---------------------
+def tone(seconds, level):
+    import numpy as np
+
+    from app.audio import write_wav
+
+    t = np.linspace(0, seconds, int(16000 * seconds), endpoint=False)
+    return write_wav((level * np.sin(2 * np.pi * 220 * t)).astype("float32"))
+
+
+def test_the_take_log_has_the_numbers_but_never_the_words(api, caplog):
+    import logging
+
+    client, speech = api
+    takes = {"wake": [tone(2.0, 0.30), tone(2.1, 0.31), tone(2.2, 0.32)],
+             "safe": [tone(3.0, 0.50), tone(3.1, 0.51), tone(3.2, 0.52)]}
+    words = {"wake": SAFE_DEV.replace("अम्मा", "मीरा"), "safe": SAFE_DEV}
+    files = []
+    for name, clips_ in takes.items():
+        for n, wav in enumerate(clips_):
+            hear(speech, wav, words[name])
+            files.append((name, (f"{name}{n}.wav", wav, "audio/wav")))
+    with caplog.at_level(logging.INFO, logger="hera.setup"):
+        response = client.post("/setup/phrases", files=files)
+    assert response.status_code == 200
+    text = " ".join(r.getMessage() for r in caplog.records if r.name == "hera.setup")
+    assert "setup wake takes" in text and "setup safe takes" in text
+    assert "2.0s" in text and "peak 0.3" in text and "agreement [100, 100, 100]" in text
+    for secret in (SAFE_DEV, words["wake"], "नीली", "साड़ी"):
+        assert secret not in text
+
+
+def test_a_clip_that_cannot_be_measured_never_breaks_setup(api, caplog):
+    import logging
+
+    client, speech = api
+    with caplog.at_level(logging.INFO, logger="hera.setup"):
+        response = client.post("/setup/phrases", files=record(speech, three(WAKE_DEV), three(SAFE_DEV)))
+    assert response.status_code == 200 and response.json()["accepted"] is True
+    assert any("could not be measured" in r.getMessage() for r in caplog.records)
+
 
 
 @pytest.mark.parametrize("n_wake, n_safe", [(2, 3), (3, 2), (4, 3), (0, 3), (3, 0)])

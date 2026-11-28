@@ -46,6 +46,11 @@ export interface EnrollResponse {
   voice_id: string | null;
   cloning: "ok" | "unavailable";
   /**
+   * "ok": voiceprint made. "unreliable": her readings could not make a reliable one, so rides use language
+   * routing (setup still goes through). "unavailable": no speaker model at the moment.
+   */
+  voice_check?: "ok" | "unreliable" | "unavailable";
+  /**
    * Her cloning sample (base64 WAV, about 10 s). Keep it on her phone (IndexedDB) and send it back in
    * every POST /ride/start with clone_consent. Null when cloning is unavailable.
    */
@@ -60,6 +65,16 @@ export interface PhrasesResponse {
   /** Her own end-of-ride phrase; null if she did not record one. */
   end_text: string | null;
   reason: "too_short" | "too_similar" | "not_consistent" | null;
+  /** When not accepted: which phrase to record again. */
+  field?: "wake" | "safe" | "end" | null;
+  /** When not accepted: a plain sentence to show her (never what she said). */
+  message?: string | null;
+}
+
+/** POST /plate/read (JSON: audio_b64 = a short WAV of her saying the number plate) */
+export interface PlateReadResponse {
+  /** "KA05AB1234", or null when no plate could be made of what she said. */
+  plate: string | null;
 }
 
 /** POST /wake/check */

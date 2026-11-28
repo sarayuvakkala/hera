@@ -2,28 +2,31 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CirclePlay, Loader2, Pencil, ScanLine, Share2 } from "lucide-react";
+import { Check, CirclePlay, Loader2, Pencil, Share2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useEngine } from "@/lib/ride/engine";
 import { useProfile } from "@/lib/profile";
 import { MOCK_ROUTE } from "@/lib/ride/route-sim";
 import { formatPlate, normalisePlate } from "@/lib/format";
+import { plateFromText } from "@/lib/plate-text";
 import { shareTripText, waShareUrl } from "@/lib/share";
 import { exitFast, springPop, springSoft } from "@/lib/motion";
 import { Sheet } from "@/components/ui/Sheet";
-import { PlateScanner, plateFromText } from "./PlateScanner";
+import { PlateAlternatives } from "./PlateAlternatives";
+import { PlateCamera } from "./PlateCamera";
+
 
 type Phase = "plate" | "confirm" | "starting" | "unavailable";
 
 /**
- * Wake phrase matched (or "Start ride" tapped) → scan the auto's QR card or type the plate →
+ * Wake phrase matched (or "Start ride" tapped) → the number plate by camera, by voice or typed →
  * Hera reads it back → POST /ride/start → the live ride begins.
  */
 export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const engine = useEngine();
   const { profile } = useProfile();
   const [phase, setPhase] = useState<Phase>("plate");
-  const [scan, setScan] = useState(true);
+  const [shoot, setShoot] = useState(false); // the in-app plate camera
   const [typed, setTyped] = useState("");
   const [plate, setPlate] = useState<string | null>(null);
 
@@ -32,7 +35,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
     // Reset after the exit animation.
     window.setTimeout(() => {
       setPhase("plate");
-      setScan(true);
+      setShoot(false);
       setTyped("");
       setPlate(null);
     }, 300);
@@ -40,7 +43,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
 
   const accept = (p: string) => {
     setPlate(p);
-    setScan(false);
+    setShoot(false); // the camera is already off; do not reopen it when she comes back to change the number
     setPhase("confirm");
   };
 
@@ -83,13 +86,12 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
         >
           {phase === "plate" && (
             <div className="grid gap-4">
-              {scan ? (
-                <PlateScanner onPlate={accept} />
-              ) : (
-                <button type="button" onClick={() => setScan(true)} className="press flex items-center justify-center gap-2 rounded-[18px] bg-peach/10 py-3 font-bold ring-1 ring-peach/20">
-                  <ScanLine aria-hidden className="size-5" /> Scan the QR card
-                </button>
-              )}
+              {shoot && <PlateCamera onPlate={accept} onClose={() => setShoot(false)} />}
+              <PlateAlternatives
+                onPlate={accept}
+                onCamera={() => setShoot(true)}
+                onBusy={() => setShoot(false)}
+              />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -101,7 +103,7 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
                   <input
                     value={typed}
                     onChange={(e) => setTyped(e.target.value)}
-                    onFocus={() => setScan(false)}
+                    onFocus={() => setShoot(false)}
                     placeholder="KA 05 AB 1234"
                     autoCapitalize="characters"
                     autoComplete="off"

@@ -118,10 +118,35 @@ def phrase_score(utterance: str, phrase: str) -> float:
     return 100.0 * best / len(p)
 
 
+def _skeleton(words: Sequence[str]) -> str:
+    """The consonants of all the words run together: spelling, script and where the spaces fall do not matter."""
+    return "".join(phonetic_key(w) for w in words)
+
+
+def sound_score(utterance: str, phrase: str) -> float:
+    """0-100: how much the consonant skeleton of the phrase resembles the best stretch of the utterance.
+
+    Real speech is misheard word by word ("Amma main" as "Mom and", "start hui" as "starthui"), which the
+    word-by-word phrase_score punishes hard on a short phrase. The skeleton of the whole phrase barely moves.
+    Phrases with no sound key (Kannada script) and very short skeletons never score here.
+    """
+    words, heard = _words(phrase), _words(utterance)
+    target = _skeleton(words)
+    if len(target) < config.SOUND_MIN_LETTERS or not heard:
+        return 0.0
+    best = 0.0
+    for size in range(max(1, len(words) - 1), len(words) + 3):
+        for start in range(max(1, len(heard) - size + 1)):
+            chunk = _skeleton(heard[start : start + size])
+            if chunk:
+                best = max(best, fuzz.ratio(target, chunk))
+    return best
+
+
 def matches_phrase(utterance: str, phrase: str, minimum: float = config.PHRASE_MATCH_MIN) -> bool:
     if len(_words(phrase)) < config.PHRASE_MIN_WORDS:
         return False  # too short to be a safe trigger: refuse to match rather than fire on a word
-    return phrase_score(utterance, phrase) >= minimum
+    return phrase_score(utterance, phrase) >= minimum or sound_score(utterance, phrase) >= config.SOUND_MATCH_MIN
 
 
 # --- "Hera help" / "Hera cancel" --------------------------------------------
@@ -304,6 +329,20 @@ def _too_common(phrase: str) -> bool:
     return any(phrase_score(sentence, phrase) >= config.PHRASE_MATCH_MIN for sentence in EVERYDAY_PHRASES)
 
 
+Field = Literal["wake", "safe", "end"]
+
+# What she is told. Fixed sentences: they never contain what she said.
+MESSAGES = {
+    "not_consistent": "Hera heard your three takes of the {field} phrase differently. Record all three again, the same way each time, at a normal speed.",
+    "too_short": "Your {field} phrase is too short. Use at least three words.",
+    "command": "Your {field} phrase is too close to a Hera command (help, cancel) or to a yes or no. Pick a different one.",
+    "everyday": "Your {field} phrase is too much like everyday talk, so it could trigger by accident. Pick a more unusual one.",
+    "alike_wake_safe": "Your wake phrase and safe phrase sound too alike. Change one of them.",
+    "alike_end_wake": "Your end phrase sounds too much like your wake phrase. Change one of them.",
+    "alike_end_safe": "Your end phrase sounds too much like your safe phrase. Change one of them.",
+}
+
+
 @dataclass(frozen=True)
 class PhraseValidation:
     accepted: bool
@@ -311,11 +350,26 @@ class PhraseValidation:
     safe_text: str | None = None
     end_text: str | None = None
     reason: Reason | None = None
-    detail: str | None = None  # for logs only, not part of the API contract
+    detail: str | None = None  # for logs only
+    field: Field | None = None  # which phrase to record again
+    cause: str | None = None  # a key of MESSAGES
+
+    @property
+    def message(self) -> str | None:
+        if self.cause is None:
+            return None
+        return MESSAGES[self.cause].format(field=self.field or "")
+
+
+def _fail(reason: Reason, cause: str, field: Field, detail: str) -> PhraseValidation:
+    return PhraseValidation(False, reason=reason, detail=detail, field=field, cause=cause)
 
 
 def _agree(a: str, b: str) -> float:
-    return min(phrase_score(a, b), phrase_score(b, a))
+    """How well two recordings of one phrase agree: by words, or (new) by sound when words were misheard."""
+    by_words = min(phrase_score(a, b), phrase_score(b, a))
+    by_sound = min(sound_score(a, b), sound_score(b, a))
+    return max(by_words, by_sound if by_sound >= config.SOUND_MATCH_MIN else 0.0)
 
 
 def _canonical(norms: Sequence[str]) -> str:
@@ -326,19 +380,22 @@ def _canonical(norms: Sequence[str]) -> str:
     return norms[max(range(len(norms)), key=total)]
 
 
-def _check_one(name: str, texts: Sequence[str]) -> tuple[str | None, PhraseValidation | None]:
+def _check_one(name: Field, texts: Sequence[str]) -> tuple[str | None, PhraseValidation | None]:
     norms = [normalize(t) for t in texts]
-    if len(norms) != 3 or not all(norms):
-        return None, PhraseValidation(False, reason="not_consistent", detail=f"{name}: need three non-empty recordings")
-    canon = _canonical(norms)
+    spoken = [n for n in norms if n]
+    if len(norms) != 3 or len(spoken) < 2:
+        return None, _fail("not_consistent", "not_consistent", name, f"{name}: fewer than two of the three takes were heard")
+    canon = _canonical(spoken) if len(spoken) == 3 else spoken[0]
     if len(canon.split()) < config.PHRASE_MIN_WORDS:
-        return None, PhraseValidation(False, reason="too_short", detail=f"{name}: fewer than {config.PHRASE_MIN_WORDS} words")
-    if any(_agree(n, canon) < config.PHRASE_MATCH_MIN for n in norms):
-        return None, PhraseValidation(False, reason="not_consistent", detail=f"{name}: the three recordings differ")
+        return None, _fail("too_short", "too_short", name, f"{name}: fewer than {config.PHRASE_MIN_WORDS} words")
+    # Two takes that agree are enough: one muffled or cut-off take should not fail her setup.
+    agreeing = sum(1 for n in spoken if _agree(n, canon) >= config.PHRASE_MATCH_MIN)
+    if agreeing < 2:
+        return None, _fail("not_consistent", "not_consistent", name, f"{name}: the takes differ")
     if detect_command(canon) is not None or parse_yes_no(canon) is not None:
-        return None, PhraseValidation(False, reason="too_similar", detail=f"{name}: clashes with a built-in phrase (Hera help/cancel, yes/no)")
+        return None, _fail("too_similar", "command", name, f"{name}: clashes with a built-in phrase (Hera help/cancel, yes/no)")
     if _too_common(canon):
-        return None, PhraseValidation(False, reason="too_similar", detail=f"{name}: too much like everyday speech, so it would trigger by accident")
+        return None, _fail("too_similar", "everyday", name, f"{name}: too much like everyday speech")
     return canon, None
 
 
@@ -365,7 +422,7 @@ def validate_enrollment(
         max(phrase_score(wake, safe), phrase_score(safe, wake)) >= config.ENROLL_TOO_SIMILAR_MIN
         or fuzz.ratio(wake, safe) >= 70
     ):
-        return PhraseValidation(False, reason="too_similar", detail="wake and safe phrases are too alike")
+        return _fail("too_similar", "alike_wake_safe", "safe", "wake and safe phrases are too alike")
     end = None
     if end_texts is not None:
         end, failure = _check_one("end", end_texts)
@@ -374,5 +431,5 @@ def validate_enrollment(
         assert end is not None
         for other_name, other in (("wake", wake), ("safe", safe)):
             if max(phrase_score(end, other), phrase_score(other, end)) >= config.ENROLL_TOO_SIMILAR_MIN or fuzz.ratio(end, other) >= 70:
-                return PhraseValidation(False, reason="too_similar", detail=f"end and {other_name} phrases are too alike")
+                return _fail("too_similar", f"alike_end_{other_name}", "end", f"end and {other_name} phrases are too alike")
     return PhraseValidation(True, wake_text=wake, safe_text=safe, end_text=end)

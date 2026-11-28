@@ -35,6 +35,9 @@ class EnrollResponse(BaseModel):
     voice_id: str | None = None  # always null: no voice is saved at the speech provider
     cloning: Literal["ok", "unavailable"] = "unavailable"
     voice_sample: str | None = None  # base64 WAV (about 10 s) to keep on her device and send back in /ride/start
+    # ok: voiceprint made. unreliable: her readings could not make a reliable one, so rides fall back to language
+    # routing (setup still goes through). unavailable: no speaker model at the moment.
+    voice_check: Literal["ok", "unreliable", "unavailable"] = "unavailable"
 
 
 class PhrasesResponse(BaseModel):
@@ -43,6 +46,16 @@ class PhrasesResponse(BaseModel):
     safe_text: str | None = None
     end_text: str | None = None  # only when she recorded an end phrase
     reason: Literal["too_short", "too_similar", "not_consistent"] | None = None
+    field: Literal["wake", "safe", "end"] | None = None  # which phrase to record again (when not accepted)
+    message: str | None = None  # a plain sentence to show her; never contains what she said
+
+
+class PlateReadRequest(BaseModel):
+    audio_b64: str  # a short WAV of her saying the number plate
+
+
+class PlateReadResponse(BaseModel):
+    plate: str | None = None  # "KA05AB1234", or null when no plate could be made of what she said
 
 
 class WakeCheckRequest(BaseModel):

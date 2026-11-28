@@ -83,6 +83,7 @@ def test_enrolling_returns_a_voiceprint_made_from_her_clips(api):
     assert body["voice_id"] is None and body["cloning"] == "unavailable"
     vp = decode_voiceprint(body["voiceprint"])
     assert vp.model == MODEL_NAME and vp.genuine > 0.9 and vp.impostor < 0.2 and vp.references == 5
+    assert body["voice_check"] == "ok"
 
 
 def test_two_enrolments_of_the_same_voice_agree_and_different_voices_differ(api):
@@ -96,7 +97,8 @@ def test_two_enrolments_of_the_same_voice_agree_and_different_voices_differ(api)
 def test_enrolling_without_a_loaded_model_carries_on_with_no_voiceprint(monkeypatch):
     monkeypatch.setattr(app.state, "speaker", SpeakerService(loader=lambda: FakeModel(), mode="auto"))
     body = TestClient(app).post("/setup/enroll", files=reading(HER), data={"consent": "true"}).json()
-    assert body == {"voiceprint": None, "voice_id": None, "cloning": "unavailable", "voice_sample": None}
+    assert body == {"voiceprint": None, "voice_id": None, "cloning": "unavailable", "voice_sample": None,
+                    "voice_check": "unavailable"}
 
 
 def test_enrolling_with_unreadable_clips_is_a_clear_error(api):
@@ -113,12 +115,15 @@ def test_enrolling_with_clips_that_are_too_short_says_so(api):
     assert response.status_code == 422 and error(response)["code"] == "recording_too_short"
 
 
-def test_enrolling_clips_from_different_people_asks_her_to_read_again(api):
+def test_clips_that_make_no_reliable_voiceprint_do_not_block_setup(api):
+    """Three clips that do not sound like one voice: setup still goes through, with no voiceprint
+    (rides fall back to language routing) and an honest flag, instead of a dead end she cannot get past."""
     client, _, _ = api
     files = [("clips", (f"r{v}.wav", make_wav(v, 4.0), "audio/wav")) for v in (0, 1, 2)]
     response = client.post("/setup/enroll", files=files, data={"consent": "true"})
-    assert response.status_code == 422 and error(response)["code"] == "voice_unreliable"
-    assert "read the three sentences again" in error(response)["message"]
+    assert response.status_code == 200
+    body = response.json()
+    assert body["voiceprint"] is None and body["voice_check"] == "unreliable"
 
 
 def test_enrolling_still_needs_consent_when_the_model_is_loaded(api):
