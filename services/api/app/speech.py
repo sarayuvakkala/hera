@@ -183,20 +183,21 @@ class SarvamClient:
         *,
         model: str = config.TRANSLATE_MODEL,
         mode: str = config.TRANSLATE_MODE,
+        speaker_gender: str | None = None,
     ) -> str:
         if len(text) > config.MAX_TRANSLATE_CHARS:
             raise SpeechError("text_too_long", f"over {config.MAX_TRANSLATE_CHARS} characters")
-        body = await self._send(
-            "/translate",
-            json={
-                "input": text,
-                "source_language_code": source,
-                "target_language_code": target,
-                "model": model,
-                "mode": mode,
-                "numerals_format": "international",  # keep digits as digits (fares, plates)
-            },
-        )
+        payload = {
+            "input": text,
+            "source_language_code": source,
+            "target_language_code": target,
+            "model": model,
+            "mode": mode,
+            "numerals_format": "international",  # keep digits as digits (fares, plates)
+        }
+        if speaker_gender:
+            payload["speaker_gender"] = speaker_gender  # "Male" or "Female": picks the right verb forms in Hindi
+        body = await self._send("/translate", json=payload)
         out = body.get("translated_text")
         if not out:
             raise SpeechError("bad_response", "no translated_text")
@@ -293,7 +294,8 @@ class SpeechService:
                 )
 
         source = source_lang if source_lang in config.SUPPORTED_LANGUAGES else "auto"
-        translated = await self.client.translate(text, source, target_lang)
+        gender = config.DRIVER_SPEAKER_GENDER if source_lang == config.DRIVER_LANGUAGE else None
+        translated = await self.client.translate(text, source, target_lang, speaker_gender=gender)
         return Translation(text, source_lang, target_lang, translated, "machine")
 
     async def speak(

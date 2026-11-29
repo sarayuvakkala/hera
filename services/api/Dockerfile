@@ -24,10 +24,16 @@ RUN if [ "$INSTALL_SPEAKER" = "1" ]; then \
     fi
 # Model downloads land under /app/.cache (a volume in docker-compose.yml) so a restart does not download again.
 ENV HF_HOME=/app/.cache/hf HF_HUB_DISABLE_TELEMETRY=1
+# Some hosts (Hugging Face Spaces, Render, Railway) run the container as a non-root user (for example uid 1000).
+# Make the app and cache folders writable by anyone so the speaker model can still download there. Running as root
+# (docker compose) is unaffected.
+RUN mkdir -p /app/.cache/hf && chmod -R a+rwX /app
 
 COPY services/api/app ./app
 COPY demo /demo
 ENV DEMO_DIR=/demo
 
+# Hosts tell the app which port to use through PORT (Render, Railway, Cloud Run); locally it is 8000.
+ENV PORT=8000
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]

@@ -368,3 +368,30 @@ def test_changing_the_voice_never_serves_a_cached_clip_of_the_old_voice(tmp_path
     monkeypatch.setattr(config, "TRANSLATION_VOICES", {**config.TRANSLATION_VOICES, "kn-IN": {"speaker": "chaitra_kn_conversation", "pace": None, "temperature": None}})
     run(service.speak_translation(fixed))
     assert len(seen) == 2  # another voice: spoken again, not the old clip
+
+
+# --- the driver is a man: his Kannada must come out in masculine Hindi -------------------------------------------------
+def translate_payload(source_lang, target_lang):
+    sent = {}
+
+    def handler(request):
+        import json as _json
+
+        sent.update(_json.loads(request.content))
+        return httpx.Response(200, json={"translated_text": "ok"})
+
+    async def go():
+        service = SpeechService(client_with(handler))
+        await service.translate("some sentence", source_lang, target_lang)
+        await service.client.aclose()
+
+    run(go())
+    return sent
+
+
+def test_what_the_driver_says_is_translated_as_a_man_speaking():
+    assert translate_payload("kn-IN", "hi-IN")["speaker_gender"] == "Male"
+
+
+def test_what_she_says_does_not_name_a_gender():
+    assert "speaker_gender" not in translate_payload("hi-IN", "kn-IN")

@@ -22,6 +22,12 @@ services:
       TELEGRAM_FAMILY_CHAT_IDS: ${TELEGRAM_FAMILY_CHAT_IDS:-}
       TELEGRAM_DISPATCH_CHAT_ID: ${TELEGRAM_DISPATCH_CHAT_ID:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      # Usage caps for a public deployment (0 turns a cap off; see services/api/app/usage.py)
+      ACCESS_CODE: ${ACCESS_CODE:-}
+      RIDES_PER_IP_PER_HOUR: ${RIDES_PER_IP_PER_HOUR:-20}
+      RIDES_PER_HOUR_TOTAL: ${RIDES_PER_HOUR_TOTAL:-0}
+      MAX_LIVE_RIDES: ${MAX_LIVE_RIDES:-0}
+      TRUST_PROXY: ${TRUST_PROXY:-}
 
   web:
     build:
