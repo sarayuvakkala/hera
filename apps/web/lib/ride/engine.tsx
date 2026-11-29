@@ -7,6 +7,7 @@ import { watchPosition } from "../geo";
 import { AudioQueue } from "../audio/player";
 import { createVadListener, micSupported, startRecording, type Turn, type VadListener } from "../audio/mic";
 import { BUNDLED_DEMO } from "./demo-script";
+import { demoClipsFor, preloadDemoClips } from "./demo-audio";
 import { heraIsSpeaking, isOwnVoiceEcho } from "./half-duplex";
 import { RouteSim } from "./route-sim";
 import { SpeakingStore, talkerForSpeaker, talkerForTarget } from "./speaking";
@@ -116,17 +117,20 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
         case "play_audio":
           getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec, chime: true, who: talkerForTarget(event.target) });
           break;
-        case "transcript":
+        case "transcript": {
           speaking.pulse(talkerForSpeaker(event.speaker));
-          // In the demo there is no audio: chime so the rhythm of a real ride is still there.
-          // Scripted play_audio events (with real clips) take over once Sarayu commits demo audio.
-          if (modeRef.current === "demo" && event.translation && !demoHasAudio.current) {
-            getPlayer().enqueue({ chime: true, who: talkerForSpeaker(event.speaker) });
-          }
+          if (modeRef.current !== "demo" || !event.translation || demoHasAudio.current) break;
+          // The demo's own clips: the line in the speaker's language, then the translation (hers in her
+          // cloned voice). A line with no clip keeps a chime, so the rhythm of a real ride is still there.
+          const clips = demoClipsFor(event);
+          if (clips) clips.forEach((clip) => getPlayer().enqueue(clip));
+          else getPlayer().enqueue({ chime: true, who: talkerForSpeaker(event.speaker) });
           break;
+        }
         case "ask_user":
           // Neutral Hera voice, no chime (it isn't a translation).
           if (event.audio_b64) getPlayer().enqueue({ audioB64: event.audio_b64, codec: event.codec ?? "mp3", chime: false });
+          else if (modeRef.current === "demo" && !demoHasAudio.current) demoClipsFor(event)?.forEach((clip) => getPlayer().enqueue(clip));
           break;
         case "route_alert":
           if (event.state === "asking" && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([120, 80, 120]);
@@ -218,9 +222,13 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     setStartPoint({ source: "demo" });
     modeRef.current = "demo";
     sim.start();
+    void preloadDemoClips();
     const res = await api.demoRide();
     if (modeRef.current !== "demo") return; // ended while loading
-    const usable = res.ok && Array.isArray(res.data.events) && res.data.events.length > 0;
+    // The server's script is used only if it carries its own audio; otherwise the bundled script, whose
+    // lines have voice clips here in the web app, so the demo sounds the same in Docker and on the demo site.
+    const usable =
+      res.ok && Array.isArray(res.data.events) && res.data.events.some((e) => e.event?.type === "play_audio");
     playScript(usable ? res.data : BUNDLED_DEMO, usable ? "api" : "bundled");
   }, [dispatch, playScript, sim, unlockAudio]);
 
