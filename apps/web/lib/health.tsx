@@ -1,11 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api } from "./api";
+import { api, isDemoSite } from "./api";
 import type { HealthResponse } from "./contract";
 
 export type HealthStatus =
   | { state: "checking" }
+  /** The hosted demo site: there is no voice server here on purpose, and only the demo ride runs. */
+  | { state: "demo_site" }
   | { state: "offline" }
   | { state: "online"; health: HealthResponse };
 
@@ -19,6 +21,11 @@ export function HealthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    if (isDemoSite()) {
+      // Nothing to poll. Set after a tick so the first render matches the server-rendered page.
+      const id = window.setTimeout(() => setStatus({ state: "demo_site" }), 0);
+      return () => window.clearTimeout(id);
+    }
     const check = async () => {
       const res = await api.health();
       if (!alive) return;
