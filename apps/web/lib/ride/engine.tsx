@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { api, toWebSocketUrl } from "../api";
 import { isServerEvent, type Announcement, type Chip, type DemoScript, type LatLng, type ServerEvent, type SimulateKind } from "../contract";
 import { watchPosition } from "../geo";
@@ -72,6 +73,9 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
   const vad = useRef<VadListener | null>(null);
   const recording = useRef<Awaited<ReturnType<typeof startRecording>> | null>(null);
   const demoTimers = useRef<number[]>([]);
+  const router = useRouter();
+  /** Set below once endRide exists: the demo ends its own ride when the script is over. */
+  const finishDemo = useRef<() => void>(() => {});
   const seq = useRef(0);
   const modeRef = useRef(ride.mode);
   const [sim] = useState(() => new RouteSim());
@@ -211,7 +215,12 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
         if (!isServerEvent(event)) continue; // also skips any entry that has no `event`
         demoTimers.current.push(window.setTimeout(() => handle(event), Math.max(0, at * 1000)));
       }
-      demoTimers.current.push(window.setTimeout(() => setDemoPlaying(false), (script.duration_s + 0.5) * 1000));
+      demoTimers.current.push(
+        window.setTimeout(() => {
+          setDemoPlaying(false);
+          finishDemo.current();
+        }, (script.duration_s + 0.5) * 1000),
+      );
     },
     [clearDemo, handle],
   );
@@ -282,6 +291,23 @@ export function RideEngineProvider({ children }: { children: ReactNode }) {
     modeRef.current = "ended";
     if (rideId) void api.rideEnd(rideId);
   }, [clearDemo, dispatch, ride.rideId, sim, speaking, stopMic]);
+
+  // The demo ride ends itself like a real one: once the script is over and Hera has stopped speaking,
+  // the ride ends (the conversation is cleared) and, if she is on the Ride screen, the summary opens.
+  useEffect(() => {
+    finishDemo.current = () => {
+      const tryEnd = (left: number) => {
+        if (modeRef.current !== "demo") return; // she already ended it, or started something else
+        if (playing.current && left > 0) {
+          demoTimers.current.push(window.setTimeout(() => tryEnd(left - 1), 500));
+          return;
+        }
+        endRide();
+        if (window.location.pathname === "/app") router.push("/app/summary");
+      };
+      tryEnd(20);
+    };
+  }, [endRide, router]);
 
   // --- Route simulation ----------------------------------------------------
   const simulate = useCallback(
