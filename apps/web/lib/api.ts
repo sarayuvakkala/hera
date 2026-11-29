@@ -14,6 +14,27 @@ import type {
 /** Base URL of the FastAPI backend. Baked in at build time (Docker build arg / Vercel env). */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
+const LOOPBACK_HOST = /^(?:(?:.+\.)?localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i;
+
+/**
+ * True when this page has no voice server to talk to, so Hera should not even try: the hosted
+ * demo site. Either it was built with a reserved `.invalid` API address on purpose, or the API
+ * address is this computer (localhost) while the page itself is served from somewhere else, which
+ * can never work (and makes browsers ask about the local network). Docker and local dev are
+ * unaffected.
+ */
+export function isDemoSite(apiUrl: string = API_URL, pageHost?: string): boolean {
+  let apiHost: string;
+  try {
+    apiHost = new URL(apiUrl).hostname;
+  } catch {
+    return false; // relative or unusual address: let the request decide
+  }
+  if (apiHost === "invalid" || apiHost.endsWith(".invalid")) return true;
+  const here = pageHost ?? (typeof window !== "undefined" ? window.location.hostname : undefined);
+  return here !== undefined && LOOPBACK_HOST.test(apiHost) && !LOOPBACK_HOST.test(here);
+}
+
 export type ApiResult<T> =
   | { ok: true; data: T }
   | {
@@ -40,6 +61,7 @@ async function errorCode(res: Response): Promise<string | undefined> {
  * so every caller gets a result it can branch on instead of an exception.
  */
 async function request<T>(path: string, init?: RequestInit, timeoutMs = 8000): Promise<ApiResult<T>> {
+  if (isDemoSite()) return { ok: false, reason: "offline" };
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
