@@ -12,7 +12,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -42,6 +42,7 @@ from .setup import build_router
 from .speaker import BadVoiceprint, SpeakerService, SpeakerVoiceJudge, decode_voiceprint
 from .speech import SpeechService
 from .telegram_alerts import TelegramAlerts, build_alert_sink, effective_alerts_mode, telegram_ready
+from .usage import UsageLimits, check_access_code, client_id, max_utterances_per_ride
 
 
 async def _ticker() -> None:
@@ -60,6 +61,7 @@ async def _ticker() -> None:
                 pass
             if ride.expired(now):
                 app.state.rides.pop(ride_id, None)
+                app.state.utterances.pop(ride_id, None)
 
 
 @asynccontextmanager
@@ -102,6 +104,8 @@ app.state.alerts = None  # built on first use: Telegram only if asked for and re
 app.state.speech = None  # built on first use from the environment
 app.state.speaker = None  # the speaker model: loads in the background after startup
 app.state.places = None  # the OpenStreetMap lookup: built on first use (off when PLACES_LOOKUP=off)
+app.state.usage = UsageLimits()  # hourly caps per address and overall (usage.py); memory only
+app.state.utterances = {}  # ride_id -> sentences handled so far, for the per-ride cap
 
 _settings = load_settings()
 app.add_middleware(
@@ -198,8 +202,21 @@ async def _not_implemented() -> None:
     raise HTTPException(status_code=501, detail="not implemented yet")
 
 
+def guard_setup(request: Request) -> None:
+    """Setup checks call the speech provider, so they need the access code (if one is set) and have an hourly cap."""
+    check_access_code(request)
+    app.state.usage.check_setup_call(client_id(request))
+
+
+def guard_ride_start(request: Request) -> None:
+    """Starting a live ride is the expensive step: access code, then the per-address, overall and concurrent caps."""
+    check_access_code(request)
+    live = sum(1 for r in app.state.rides.values() if r.ended_at is None)
+    app.state.usage.check_ride_start(client_id(request), live)
+
+
 # The setup screen: /setup/enroll, /setup/phrases, /wake/check (see setup.py)
-app.include_router(build_router(get_speech, get_speaker))
+app.include_router(build_router(get_speech, get_speaker), dependencies=[Depends(guard_setup)])
 
 # Contract endpoints (PRD section 9) still to be built.
 for _method, _path in [
@@ -227,7 +244,7 @@ def _clone_sample(body: RideStartRequest) -> bytes | None:
         return None
 
 
-@app.post("/ride/start", response_model=RideStartResponse)
+@app.post("/ride/start", response_model=RideStartResponse, dependencies=[Depends(guard_ride_start)])
 async def ride_start(body: RideStartRequest, request: Request) -> RideStartResponse:
     for name in ("wake_text", "safe_text", "end_text"):
         value = getattr(body, name)
@@ -305,6 +322,12 @@ async def ws_ride(ws: WebSocket, ride_id: str | None = None) -> None:
             kind = message.get("type") if isinstance(message, dict) else None
             try:
                 if kind == "utterance":
+                    heard = app.state.utterances.get(ride_id, 0) + 1
+                    app.state.utterances[ride_id] = heard
+                    cap = max_utterances_per_ride()
+                    if cap and heard > cap:  # a ride this long is a script, not a person: stop spending on it
+                        ride.publish([ErrorEvent(code="rate_limited", message="This ride has reached its limit.").model_dump()])
+                        continue
                     ride.publish(await ride.handle_utterance(UtteranceEvent.model_validate(message)))
                 elif kind == "location":
                     loc = LocationEvent.model_validate(message)

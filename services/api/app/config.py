@@ -119,6 +119,10 @@ STT_MODEL = "saaras:v4"
 # native Kannada speaker; critical phrases skip translation anyway (see phrases.py).
 TRANSLATE_MODEL = "sarvam-translate:v1"
 TRANSLATE_MODE = "formal"
+# The driver is taken to be a man (the app says "he" everywhere). Without this, Sarvam turns his Kannada into Hindi with
+# feminine verbs ("जाऊँगी", "आ रही हूँ"), so he would sound like a woman. Tested live on 29 Nov: "Male" fixes it on
+# sarvam-translate:v1 ("जाऊँगा", "आ रहा हूँ"). Only sentences FROM the driver use it.
+DRIVER_SPEAKER_GENDER = "Male"
 TTS_MODEL = "bulbul:v4-flash"
 # Neutral (non-cloned) voices. The hi-IN and kn-IN names worked in a live call; en-IN is from the docs.
 NEUTRAL_VOICES = {

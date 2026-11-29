@@ -20,3 +20,14 @@ def pytest_pyfunc_call(pyfuncitem):
         asyncio.run(pyfuncitem.obj(**args))
         return True
     return None
+
+
+@pytest.fixture(autouse=True)
+def fresh_usage_counters():
+    """Every test starts with empty usage counters: the hourly caps (usage.py) are shared by the whole process."""
+    from app.main import app
+    from app.usage import UsageLimits
+
+    app.state.usage = UsageLimits()
+    app.state.utterances = {}
+    yield
