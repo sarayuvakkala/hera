@@ -9,7 +9,7 @@ The product spec is [PRD.md](PRD.md). Hera is a mobile-sized website: only the p
 ## Try it
 
 - **Demo video (YouTube, under 3 minutes):** https://youtu.be/G8LMTrQjZcM
-- **Live demo:** https://hera-phi.vercel.app. Hera's main screen and the scripted **demo ride**, with no keys and no microphone. This site has no voice-AI backend, so it says "Server not reachable (demo mode)": that is expected.
+- **Live demo:** https://hera-phi.vercel.app. Hera's main screen and the scripted **demo ride**, with no keys and no microphone. This site has no voice-AI backend, so it shows a calm "Demo site" note: that is expected. The audible demo ride plays her sentence and the translated reply.
 - **Full version (live voice, translation, alerts):** run `docker compose up` (below) and open http://localhost:3000.
 - **Pitch deck:** [deck/hera-pitch-deck.pdf](deck/hera-pitch-deck.pdf)
 
