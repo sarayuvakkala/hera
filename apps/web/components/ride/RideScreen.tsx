@@ -125,14 +125,14 @@ function IdleHome({ setInsets }: { setInsets: SetInsets }) {
         <span className="rounded-full bg-peach/10 px-3 py-1 text-[0.8rem] font-bold text-peach ring-1 ring-peach/20 backdrop-blur">हिंदी ⇄ ಕನ್ನಡ</span>
       </motion.header>
 
-      <motion.h1 variants={popItem} className="mt-[clamp(0.75rem,3.5dvh,2.5rem)] font-display text-[clamp(2.1rem,10vw,2.7rem)] leading-[1.02] font-extrabold text-peach">
+      <motion.h1 variants={popItem} className="mt-[clamp(0.75rem,3.5dvh,2.5rem)] font-display text-[clamp(2.1rem,10vw,2.7rem)] [@media(max-height:820px)]:mt-3 leading-[1.02] font-extrabold text-peach">
         Speak Hindi.
         <br />
         He hears <span className="rounded-[0.2em] bg-salmon px-[0.12em] text-wine">Kannada.</span>
       </motion.h1>
       </div>
 
-      <motion.div variants={popItem} className="flex flex-1 flex-col items-center justify-center py-3">
+      <motion.div variants={popItem} className="flex flex-1 flex-col items-center justify-center py-3 [@media(max-height:820px)]:py-2">
         <button
           type="button"
           onClick={() => {
