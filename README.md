@@ -6,6 +6,12 @@ A hands-free, voice-first ride companion for women riding autos alone in a city 
 
 The product spec is [PRD.md](PRD.md). Hera is a mobile-sized website: only the passenger controls it, by voice.
 
+## Try it
+
+- **Live demo:** https://hera-phi.vercel.app. Hera's main screen and the scripted **demo ride**, with no keys and no microphone. This site has no voice-AI backend, so it says "Server not reachable (demo mode)": that is expected.
+- **Full version (live voice, translation, alerts):** run `docker compose up` (below) and open http://localhost:3000.
+- **Pitch deck:** [deck/hera-pitch-deck.pdf](deck/hera-pitch-deck.pdf)
+
 ## Run it
 
 ```bash
