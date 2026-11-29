@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, CirclePlay, Loader2, LocateFixed, Pencil, Share2, UserRoundCog } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, isDemoSite } from "@/lib/api";
 import { useEngine } from "@/lib/ride/engine";
 import { useProfile } from "@/lib/profile";
 import { FALLBACK_START } from "@/lib/ride/route-sim";
@@ -197,8 +197,19 @@ export function StartRideSheet({ open, onClose }: { open: boolean; onClose: () =
 
           {phase === "unavailable" && (
             <div>
-              <p className="text-lead font-bold">The live ride isn&apos;t available yet</p>
-              <p className="mt-1 text-peach/80">It needs the Hera server running with voice AI keys. The demo ride shows the whole flow without them.</p>
+              {isDemoSite() ? (
+                <>
+                  <p className="text-lead font-bold">Live rides need the Hera server</p>
+                  <p className="mt-1 text-peach/80">
+                    This demo site has no voice server. Run <code className="font-bold text-peach">docker compose up</code> with a Sarvam key for live voice, translation and your cloned voice. The demo ride plays the whole flow.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-lead font-bold">The live ride isn&apos;t available yet</p>
+                  <p className="mt-1 text-peach/80">It needs the Hera server running with voice AI keys. The demo ride shows the whole flow without them.</p>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => {

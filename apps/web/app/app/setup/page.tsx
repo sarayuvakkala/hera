@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, isDemoSite } from "@/lib/api";
 import type { PassengerLang } from "@/lib/contract";
 import { EXAMPLE_END, EXAMPLE_SAFE, EXAMPLE_WAKE, useProfile, type Profile } from "@/lib/profile";
 import { base64WavToBlob } from "@/lib/audio/preview";
@@ -191,7 +191,9 @@ function SetupWizard() {
         ? "Saved on this phone. Hera knows your voice now."
         : enrolled.ok && enrolled.data.voice_check === "unreliable"
           ? "Saved on this phone. Hera couldn't build a reliable voice check from your readings, so live rides will use your phrases and the language spoken. You can redo the readings in Setup, somewhere quiet."
-          : "Saved on this phone. The server couldn't check your voice yet, so live rides will match your phrases by words only.",
+          : isDemoSite()
+            ? "Saved on this phone. This demo site has no voice server, so your voice wasn't checked here. Run Hera with Docker and a Sarvam key for live rides in your own cloned voice."
+            : "Saved on this phone. The server couldn't check your voice yet, so live rides will match your phrases by words only.",
     );
   };
 
